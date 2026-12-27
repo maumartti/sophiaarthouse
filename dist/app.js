@@ -1,0 +1,40 @@
+"use strict";
+const catalog=window.SOPHIA_CATALOG || {products:[],categories:[]};
+const products=catalog.products;
+const bySlug=new Map(products.map(p=>[p.slug,p]));
+const $=s=>document.querySelector(s);
+const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
+const sizes={"8x8":0,"12x12":10,"16x16":20,"20x20":32};
+const labelSize=k=>k.replace("x"," × ")+" in";
+function getStored(key, fallback){try{const v=JSON.parse(localStorage.getItem(key));return Array.isArray(v)?v:fallback}catch{return fallback}}
+function store(key,val){try{localStorage.setItem(key,JSON.stringify(val))}catch{}}
+const savedKey="sophia-favorites-v2",cartKey="sophia-cart-v2";
+let saved=[...new Set(getStored(savedKey,[]).filter(x=>bySlug.has(x)))];
+let cart=getStored(cartKey,[]).filter(i=>i&&bySlug.has(i.slug)&&Object.hasOwn(sizes,i.size)).map(i=>({slug:i.slug,size:i.size,qty:Math.max(1,Math.min(20,Math.floor(Number(i.qty)||1)))}));
+const html=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const heart='<svg viewBox="0 0 24 24"><path d="M20.8 8.6c0 4-8.8 9.6-8.8 9.6S3.2 12.6 3.2 8.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.8 1.9Z"/></svg>';
+function price(i){return bySlug.get(i.slug).price+sizes[i.size]}
+function count(){if($("#bagCount"))$("#bagCount").textContent=cart.reduce((a,i)=>a+i.qty,0)}
+function refreshHearts(){document.querySelectorAll("[data-favorite]").forEach(el=>{const on=saved.includes(el.dataset.favorite);el.setAttribute("aria-pressed",String(on));const p=bySlug.get(el.dataset.favorite);if(p)el.setAttribute("aria-label",(on?"Remove from favorites: ":"Save ")+p.name)})}
+function card(p){return `<article class="product-card" data-product-card><div class="product-visual"><a class="product-image" href="/art/${p.slug}/" aria-label="View ${html(p.name)}"><img class="print-image" src="/assets/prints/${p.slug}.webp" alt="${html(p.name)} artwork" width="512" height="512" loading="lazy"></a><button class="favorite-button" data-favorite="${p.slug}" aria-label="Save ${html(p.name)}" aria-pressed="false">${heart}</button></div><div class="product-info"><div><h3><a class="product-title" href="/art/${p.slug}/">${html(p.name)}</a></h3><p class="product-meta">${html(p.style)} art print</p></div><span class="price">From ${money(p.price)}</span></div></article>`}
+function renderFavorites(){const el=$("#favoritesGrid");if(!el)return;el.innerHTML=saved.map(s=>card(bySlug.get(s))).join("");$("#favoritesEmpty").hidden=saved.length>0;refreshHearts()}
+document.addEventListener("click",e=>{const btn=e.target.closest("[data-favorite]");if(!btn)return;const slug=btn.dataset.favorite;if(!bySlug.has(slug))return;saved=saved.includes(slug)?saved.filter(x=>x!==slug):[...saved,slug];store(savedKey,saved);refreshHearts();renderFavorites()});
+const sort=$("#sort"),sortGrid=$("#sortableGrid");
+if(sort&&sortGrid){const original=[...sortGrid.children];sort.addEventListener("change",()=>{let list=[...original];if(sort.value==="price-asc")list.sort((a,b)=>Number(a.dataset.price)-Number(b.dataset.price));if(sort.value==="price-desc")list.sort((a,b)=>Number(b.dataset.price)-Number(a.dataset.price));if(sort.value==="name")list.sort((a,b)=>a.dataset.name.localeCompare(b.dataset.name));list.forEach(e=>sortGrid.append(e))})}
+if($("#searchGrid")){const query=(new URLSearchParams(location.search).get("q")||"").trim().slice(0,200);$("#pageQuery").value=query;const normalized=query.toLowerCase();const terms=normalized.split(/\s+/).filter(Boolean);const list=products.filter(p=>{const target=[p.name,p.style,p.description,p.palette,...p.categories.map(c=>c.replaceAll("-"," "))].join(" ").toLowerCase();return terms.every(t=>target.includes(t))});$("#searchGrid").innerHTML=list.map(card).join("");$("#searchCount").textContent=query?`${list.length} artwork${list.length!==1?"s":""} matching “${query}”`:`${list.length} artworks`;$("#searchEmpty").hidden=list.length!==0}
+const form=$("#productForm");
+if(form){const p=bySlug.get(form.dataset.slug);const sel=$("#printSize"),qty=$("#quantity");const refreshPrice=()=>{$("#detailPrice").innerHTML=money(p.price+sizes[sel.value])+" <small>USD</small>"};sel.addEventListener("change",refreshPrice);form.addEventListener("submit",e=>{e.preventDefault();const n=Number(qty.value);if(!Number.isInteger(n)||n<1||n>20)return;const old=cart.find(x=>x.slug===p.slug&&x.size===sel.value);if(old){old.qty=Math.min(20,old.qty+n)}else cart.push({slug:p.slug,size:sel.value,qty:n});store(cartKey,cart);count();$("#productMessage").innerHTML='Added to your preview bag. <a class="text-link" href="/cart/">View bag</a>'})}
+function cartRow(i,index,editable){const p=bySlug.get(i.slug);const controls=editable?`<div class="cart-controls"><label for="cartQty${index}">Qty</label><input id="cartQty${index}" type="number" min="1" max="20" value="${i.qty}" data-qty="${index}" aria-label="Quantity for ${html(p.name)}"><button class="text-link" data-remove="${index}">Remove</button></div>`:`<p>Quantity: ${i.qty}</p>`;return `<article class="cart-row"><a href="/art/${p.slug}/"><img src="/assets/prints/${p.slug}.webp" alt="${html(p.name)}" width="100" height="100" loading="lazy"></a><div><h3><a href="/art/${p.slug}/">${html(p.name)}</a></h3><p>${labelSize(i.size)} · Unframed print concept</p>${controls}</div><strong>${money(price(i)*i.qty)}</strong></article>`}
+const total=()=>cart.reduce((sum,i)=>sum+price(i)*i.qty,0);
+function renderCart(){
+ if($("#cartList")){$("#cartEmpty").hidden=cart.length>0;$("#cartLayout").hidden=cart.length===0;$("#cartList").innerHTML=cart.map((i,index)=>cartRow(i,index,true)).join("");$("#subtotal").textContent=money(total())}
+ if($("#checkoutList")){$("#checkoutList").innerHTML=cart.length?cart.map((i,index)=>cartRow(i,index,false)).join(""):'<p>Your shopping bag is empty. <a class="text-link" href="/shop/">Browse art</a></p>';$("#checkoutTotal").textContent=money(total())}
+ count()
+}
+if($("#cartList")){$("#cartList").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){cart.splice(Number(b.dataset.remove),1);store(cartKey,cart);renderCart()}});$("#cartList").addEventListener("change",e=>{if(e.target.matches("[data-qty]")){let i=cart[Number(e.target.dataset.qty)];if(i){i.qty=Math.max(1,Math.min(20,Math.floor(Number(e.target.value)||1)));store(cartKey,cart);renderCart()}}})}
+const sb=$("#searchButton"),sp=$("#searchPanel"),sc=$("#searchClose"),menu=$("#menuButton"),mn=$(".mobile-nav");
+function toggleSearch(on){sp.hidden=!on;sb.setAttribute("aria-expanded",String(on));if(on)$("#searchInput").focus()}
+sb?.addEventListener("click",()=>toggleSearch(sp.hidden));sc?.addEventListener("click",()=>{toggleSearch(false);sb.focus()});
+menu?.addEventListener("click",()=>{mn.hidden=!mn.hidden;menu.setAttribute("aria-expanded",String(!mn.hidden))});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!sp.hidden){toggleSearch(false);sb.focus()}});
+count();refreshHearts();renderFavorites();renderCart();
