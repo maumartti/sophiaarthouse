@@ -7,8 +7,8 @@
 body{font-size:16px}.button,.filter,.text-link{font-size:14px}.footer-content nav{font-size:14px}
 
 /* Approved Sophia Art House signature; original lettering and illustration. */
-.brand-lockup{display:block;position:relative;width:234px;aspect-ratio:658/233;overflow:hidden;flex-shrink:0;line-height:1;isolation:auto}
-.brand-lockup img{display:block;position:absolute;width:233.4347%;height:auto;max-width:none;left:-125.5319%;top:-263.0901%;filter:brightness(1.075) contrast(1.025)}
+.brand-lockup{display:block;position:relative;width:234px;aspect-ratio:1690/475;overflow:hidden;flex-shrink:0;line-height:1;isolation:auto}
+.brand-lockup img{display:block;position:absolute;width:128.5207%;height:auto;max-width:none;left:-13.0178%;top:-26.1053%;filter:brightness(1.075) contrast(1.025)}
 .header .brand-lockup{mix-blend-mode:multiply}
 footer .brand-lockup{width:234px;mix-blend-mode:screen}
 footer .brand-lockup img{filter:brightness(1.075) contrast(1.025) invert(1) grayscale(1)}
