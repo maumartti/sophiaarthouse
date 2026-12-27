@@ -22,3 +22,29 @@ The public website is in `dist/`. Use `catalog.json` to edit the catalog and run
 ## Before a commercial launch
 
 Replace sample inventory with authorized artist listings and production-resolution artwork; confirm actual prices, sizes, shipping, taxes and returns; implement a real checkout, order system and contact workflow; review legal policies. Pages intentionally include noindex,nofollow until the catalog is ready for public indexing. Then update the generator, set canonical URLs, create a production sitemap and revise the robots directives.
+
+### Multilingual & SEO build
+
+The static site defaults to English at `/`. Spanish, Italian, French, German
+and Portuguese have equivalent routes under `/es/`, `/it/`, `/fr/`,
+`/de/` and `/pt/`. Each page contains its own language, localized metadata,
+canonical URL and a language switcher; indexable pages contain reciprocal
+hreflang, including x-default. Build using:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+python3 build.py
+```
+
+Edit `catalog.json`, `seo_content.json` and the `*_locales.tsv` /
+`translations.tsv` files, then rebuild. Artwork names are preserved across
+languages; translated editorial and informational copy may be adapted rather
+than literal. The committed `dist/` files are ready for Apache; no Python is
+required on the live server. The sitemap intentionally includes the home,
+collection, journal and about pages, but excludes preview product listings,
+shop, cart, checkout, searches, favorites and other nonindex pages. Only
+publish real offer/product structured data when actual authorized works,
+price, availability and checkout are confirmed. Review translations and
+legal policies before accepting orders.

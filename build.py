@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 from pathlib import Path
 import json, html, re
+from html.parser import HTMLParser
+from xml.sax.saxutils import escape as xml_escape
 BASE=Path(__file__).resolve().parent
 DATA=json.loads((BASE/'catalog.json').read_text())
 OUT=BASE/'dist'
 CATS=DATA['categories']; PRODS=DATA['products']
 BY={p['slug']:p for p in PRODS}; CAT={c['slug']:c for c in CATS}
+SEO=json.loads((BASE/'seo_content.json').read_text())
+DOMAIN='https://sophiaarthouse.com'
+PAGE_DATA={}
+LANGS={'en':'English','es':'Español','it':'Italiano','fr':'Français','de':'Deutsch','pt':'Português'}
+GUIDES={'choosing-art-print-size':'How to choose an art print size','styling-botanical-art':'How to style botanical art','creating-a-gallery-wall':'How to create a gallery wall'}
 def esc(x): return html.escape(str(x),quote=True)
 def fmt(n): return f'${n:.2f}'
 def product_url(p):return '/art/'+p['slug']+'/'
@@ -13,7 +20,7 @@ def cat_url(c):return '/collections/'+c['slug']+'/'
 def image(p,cls='',lazy=True):
  return f'<img class="{esc(cls)}" src="/assets/prints/{p["slug"]}.webp" alt="{esc(p["name"]+" — "+p["style"].lower()+" artwork")}" width="512" height="512" {"loading=\"lazy\"" if lazy else "fetchpriority=\"high\""}>'
 def link(label,url,klass=''):return f'<a class="{klass}" href="{url}">{esc(label)}</a>'
-LOGO='<a class="wordmark brand-lockup" href="/" aria-label="Sophia Art House home"><img src="/assets/sophia-logo.webp" alt="Sophia Art House" width="1536" height="1024"></a>'
+LOGO='<a class="wordmark brand-lockup" href="/" aria-label="Sophia Art House home"><img src="/assets/sophia-logo.webp" alt="Sophia Art House" width="2172" height="724"></a>'
 ICONS={
  'search':'<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>',
  'bag':'<svg viewBox="0 0 24 24"><path d="M5 7h14l1 14H4L5 7Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>',
@@ -28,10 +35,25 @@ def head():
  <div class="search-panel" id="searchPanel" hidden><form action="/search/" method="get" class="main-width"><label class="sr-only" for="searchInput">Search the collection</label><input id="searchInput" name="q" type="search" placeholder="Search artwork, subjects or styles…" required><button class="button" type="submit">Search</button><button type="button" class="icon-button" id="searchClose" aria-label="Close search">×</button></form></div></header>'''
 def footer():
  return f'''<footer><div class="main-width footer-grid"><div class="footer-brand">{LOGO}<p>Art for a more beautiful everyday.</p><span class="footer-note">Storefront preview · USD</span></div><div><h3>Explore</h3><a href="/shop/">Shop all art</a><a href="/collections/">Collections</a><a href="/new-arrivals/">New arrivals</a><a href="/journal/">The journal</a><a href="/artists/">For artists</a></div><div><h3>Information</h3><a href="/about/">About Sophia</a><a href="/faq/">Frequently asked questions</a><a href="/shipping-returns/">Shipping &amp; returns</a><a href="/contact/">Contact</a></div><div><h3>Your gallery</h3><a href="/favorites/">Saved artworks</a><a href="/cart/">Shopping bag</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></div></div><div class="main-width footer-bottom">© 2026 Sophia Art House <span>Independent gallery concept · Preview</span></div></footer>'''
+def indexable(path):
+ return path in {'','collections','about','journal'} or path.startswith('collections/') or path.startswith('journal/')
+def url(path,lang='en'):
+ return DOMAIN + ('/'+lang if lang!='en' else '') + ('/'+path.strip('/')+'/' if path.strip('/') else '/')
+def page_kind(path):
+ if path.startswith('journal/'): return 'Article'
+ if path=='collections' or path.startswith('collections/') or path=='journal': return 'CollectionPage'
+ if path=='about': return 'AboutPage'
+ return 'WebPage'
+def share_image(path):
+ if path.startswith('collections/'): return '/assets/prints/'+CAT[path.split('/')[-1]]['cover']+'.webp'
+ if path.startswith('art/'): return '/assets/prints/'+path.split('/')[-1]+'.webp'
+ if path.startswith('journal/'): return '/assets/prints/'+{'choosing-art-print-size':'terracotta-study','styling-botanical-art':'olive-and-light','creating-a-gallery-wall':'golden-geometry'}[path.split('/')[-1]]+'.webp'
+ return '/assets/hero.webp'
 def page(path,title,desc,body,extra='',classes=''):
  path=path.strip('/')
  f=OUT/path/'index.html' if path else OUT/'index.html';f.parent.mkdir(parents=True,exist_ok=True)
- f.write_text(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{esc(title)} | Sophia Art House</title><meta name="description" content="{esc(desc)}"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#faf8f3"><meta property="og:type" content="website"><meta property="og:title" content="{esc(title)} | Sophia Art House"><meta property="og:description" content="{esc(desc)}"><link rel="stylesheet" href="/styles.css"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">{extra}</head><body class="{classes}">{head()}<main id="main">{body}</main>{footer()}<script src="/catalog-data.js" defer></script><script src="/app.js" defer></script></body></html>''',encoding='utf-8')
+ PAGE_DATA[path]={'title':title,'description':desc,'index':indexable(path),'body':body,'classes':classes,'kind':page_kind(path),'image':share_image(path)}
+ f.write_text(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{esc(title)} | Sophia Art House</title><meta name="description" content="{esc(desc)}"><meta name="theme-color" content="#faf8f3"><link rel="stylesheet" href="/styles.css"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">{extra}</head><body class="{classes}"><a class="skip-link" href="#main">Skip to content</a>{head()}<main id="main">{body}</main>{footer()}<script src="/catalog-data.js" defer></script><script src="/app.js" defer></script></body></html>''',encoding='utf-8')
 def crumbs(items):
  return '<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a>'+''.join(f'<span aria-hidden="true">/</span>{link(t,u) if u else f"<span aria-current=\"page\">{esc(t)}</span>"}' for t,u in items)+'</nav>'
 def card(p):
@@ -49,13 +71,14 @@ def hero_title(title,desc,items=[]):
 def sortbar(count):
  return f'<div class="catalog-toolbar"><p id="resultCount">{count} artworks</p><label for="sort">Sort by <select id="sort"><option value="featured">Featured</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name">Name A–Z</option></select></label></div>'
 # Home
-home=f'''<section class="hero main-width"><div class="hero-content"><p class="eyebrow"><span></span> A new perspective on art</p><h1>Art to<br>live <em>with.</em></h1><p class="hero-description">Discover artwork that feels like you. From timeless vintage prints to expressive contemporary pieces, find art for the spaces you call home.</p><a class="button" href="/shop/">Explore the collection</a></div><div class="hero-image"><img src="/assets/hero.webp" alt="Sunlit interior with a curated collection of framed artworks" width="1536" height="1024" fetchpriority="high"></div></section>
+home=f'''<section class="hero main-width"><div class="hero-content"><p class="eyebrow"><span></span> A new perspective on art</p><h1>Art prints<br>to live <em>with.</em></h1><p class="hero-description">Discover art prints and wall art for the spaces you call home. Explore abstract, botanical, vintage-inspired and contemporary artwork.</p><a class="button" href="/shop/">Explore the collection</a></div><div class="hero-image"><img src="/assets/hero.webp" alt="Sunlit interior with a curated collection of framed artworks" width="1536" height="1024" fetchpriority="high"></div></section>
 <section class="collections section main-width">{section_heading("Find your aesthetic","Explore by collection",("View all collections","/collections/"))}<div class="collection-grid">{''.join(catcard(c) for c in CATS[:4])}</div></section>
 <section class="art-section"><div class="main-width section">{section_heading("The edit","Discover something beautiful",("Shop all art","/shop/"))}{grid(PRODS[:6])}{note()}</div></section>
 <section class="story section main-width"><div class="story-image">{image(BY["the-green-hour"],"feature-print")}</div><div class="story-content"><p class="eyebrow">The art house</p><h2>Art is a way<br>of <em>seeing.</em></h2><p>We believe a home should tell a story. Discover artwork that reflects your interests, explore different styles, and celebrate creative expression.</p><a class="text-link" href="/about/">Read our story</a></div></section>
 <section class="art-section"><div class="main-width section">{section_heading("Recently added","New perspectives",("Explore new arrivals","/new-arrivals/"))}{grid(PRODS[-6:])}{note()}</div></section>
 <section class="main-width section">{section_heading("Inspiration","The journal",("Read the journal","/journal/"))}<div class="journal-grid"><a class="journal-card" href="/journal/choosing-art-print-size/">{image(BY["terracotta-study"])}<h3>How to choose an art print size</h3><p>Find proportions that feel right for your space.</p></a><a class="journal-card" href="/journal/styling-botanical-art/">{image(BY["olive-and-light"])}<h3>Bring nature indoors with botanical art</h3><p>Ideas for creating a calm, natural interior.</p></a><a class="journal-card" href="/journal/creating-a-gallery-wall/">{image(BY["golden-geometry"])}<h3>Creating a gallery wall</h3><p>Build a thoughtful arrangement, one artwork at a time.</p></a></div></section>'''
-page('', 'Fine Art Prints & Wall Art', 'Explore original art print concepts, including abstract, botanical, vintage travel, minimalist and landscape art at Sophia Art House.',home,classes='home')
+home += f'''<section class="main-width section editorial-home"><div class="prose"><h2>Explore art prints by style</h2><p>Start with the subjects and visual styles you enjoy. A landscape can open a room visually, botanical illustrations bring a natural element indoors, and abstract or minimalist art can add color and character. Our gallery is in development; explore the preview collections and our practical guides while we prepare the commercial catalogue.</p><div class="category-links">{''.join(link(c['name'],cat_url(c)) for c in CATS)}</div><p>Not sure what size or arrangement to choose? <a class="text-link" href="/journal/">Read our art and interiors journal.</a></p></div></section>'''
+page('', 'Art Prints & Wall Art', 'Explore art prints and wall art by style at Sophia Art House, from abstract and botanical artwork to vintage-inspired posters, landscapes and minimalist drawings.',home,classes='home')
 # Shop all + new
 for path,title,desc,items in [
 ('shop','Shop All Art Prints','Explore the complete Sophia Art House preview collection, from timeless botanical illustration to contemporary abstract art.',PRODS),
@@ -63,12 +86,15 @@ for path,title,desc,items in [
  chips='<div class="catalog-chips"><a class="filter selected" href="/shop/">All art</a>'+''.join(f'<a class="filter" href="{cat_url(c)}">{esc(c["short"])}</a>' for c in CATS)+'</div>'
  page(path,title,desc,hero_title(title,desc,[(title,None)])+f'<section class="main-width catalog-section">{chips}{sortbar(len(items))}{grid(items,"sortableGrid")}{note()}</section>')
 # Collection index
-page('collections','Explore Art Collections','Discover nine distinct art print collections, from abstract and botanical to Art Deco and Japanese-inspired artwork.',hero_title('Find your aesthetic','Explore nine collections, each with its own visual language and inspiration.',[('Collections',None)])+f'<section class="main-width catalog-section"><div class="collection-grid all-collections">{"".join(catcard(c) for c in CATS)}</div>{note()}</section>')
+page('collections','Explore Art Collections','Discover nine distinct art print collections, from abstract and botanical to Art Deco and Japanese-inspired artwork.',hero_title('Art print collections','Explore nine collections, each with its own visual language and inspiration.',[('Collections',None)])+f'<section class="main-width catalog-section"><div class="collection-grid all-collections">{"".join(catcard(c) for c in CATS)}</div>{note()}</section>')
 # Categories
 for c in CATS:
  items=[p for p in PRODS if c['slug'] in p['categories']];cover=BY[c['cover']]
  body=f'''<div class="main-width">{crumbs([('Collections','/collections/'),(c['short'],None)])}<section class="category-hero"><div><p class="eyebrow">The collection</p><h1>{esc(c["name"])}</h1><p>{esc(c["description"])}</p><a class="text-link" href="/collections/">Browse all collections</a></div><div class="category-cover">{image(cover,"",False)}</div></section></div><section class="main-width catalog-section">{sortbar(len(items))}{grid(items,"sortableGrid")}{note()}</section><section class="main-width section related-section">{section_heading("Discover more","Explore other styles")}<div class="collection-grid">{''.join(catcard(x) for x in [z for z in CATS if z!=c][:4])}</div></section>'''
- page('collections/'+c['slug'],c['name'],c['description'],body)
+ seo=SEO[c['slug']]
+ guide=seo['guide']
+ body+=f'''<section class="main-width section editorial-category"><div class="prose"><h2>{esc(seo['heading'])}</h2>{''.join(f'<p>{esc(v)}</p>' for v in seo['paragraphs'])}<div class="editorial-tip"><strong>Styling tip</strong><p>{esc(seo['tip'])}</p></div><p>Related collections: {', '.join(link(CAT[v]['name'],cat_url(CAT[v]),'editorial-link') for v in seo['related'])}.</p><p>Read more: {link(GUIDES[guide],'/journal/'+guide+'/','editorial-link')}.</p></div></section>'''
+ page('collections/'+c['slug'],seo['title'],seo['description'],body)
 # Individual product
 for p in PRODS:
  c=CAT[p['categories'][0]]
@@ -107,8 +133,11 @@ ARTICLES=[
 journal_cards = ''.join(f'<a class="journal-card" href="/journal/{a["slug"]}/">{image(BY[a["image"]])}<h2>{esc(a["title"])}</h2><p>{esc(a["desc"])}</p></a>' for a in ARTICLES)
 page('journal','The Journal','Ideas and inspiration for finding art, styling spaces and building a collection.',hero_title('The journal','Ideas for living with art, creating thoughtful spaces and discovering visual styles.',[('Journal',None)])+f'<section class="main-width catalog-section"><div class="journal-grid">{journal_cards}</div></section>')
 for a in ARTICLES:
- body=f'''<article class="main-width article-page">{crumbs([('Journal','/journal/'),(a['title'],None)])}<div class="article-lead"><p class="eyebrow">Art & interiors</p><h1>{esc(a['title'])}</h1><p>{esc(a['desc'])}</p></div><div class="article-image">{image(BY[a['image']],lazy=False)}</div><div class="prose article-body">{a['body']}<a class="button" href="/collections/{a['link']}/">Explore the collection</a></div></article>'''
+ body=f'''<article class="main-width article-page">{crumbs([('Journal','/journal/'),(a['title'],None)])}<div class="article-lead"><p class="eyebrow">Art & interiors</p><h1>{esc(a['title'])}</h1><p>{esc(a['desc'])}</p><p class="article-byline">Sophia Art House · <time datetime="2026-12-27">December 27, 2026</time></p></div><div class="article-image">{image(BY[a['image']],lazy=False)}</div><div class="prose article-body">{a['body']}<a class="button" href="/collections/{a['link']}/">Explore the collection</a></div></article>'''
  page('journal/'+a['slug'],a['title'],a['desc'],body)
 # Data for dynamic pages
 (OUT/'catalog-data.js').write_text('window.SOPHIA_CATALOG = '+json.dumps(DATA,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf-8')
+# Add multilingual SEO metadata and static localized pages.
+from localize import generate_locales
+generate_locales(BASE, OUT, PAGE_DATA, DATA, LANGS, DOMAIN, ARTICLES, SEO)
 print(f"Generated {sum(1 for _ in OUT.rglob('index.html'))} pages")
