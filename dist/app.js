@@ -9,7 +9,7 @@ const artPath=p=>prefix+"/art/"+p.slug+"/";
 const bySlug=new Map(products.map(p=>[p.slug,p]));
 const $=s=>document.querySelector(s);
 const money=n=>new Intl.NumberFormat(lang==="en"?"en-US":lang,{style:"currency",currency:"USD"}).format(n);
-const sizes={"8x8":0,"12x12":10,"16x16":20,"20x20":32};
+const sizes={"8x8":0,"12x12":10,"16x16":20,"20x20":32,"8x12":0,"12x18":10,"16x24":20,"20x30":32};
 const labelSize=k=>k.replace("x"," × ")+" "+t("inches");
 function getStored(key, fallback){try{const v=JSON.parse(localStorage.getItem(key));return Array.isArray(v)?v:fallback}catch{return fallback}}
 function store(key,val){try{localStorage.setItem(key,JSON.stringify(val))}catch{}}
@@ -21,7 +21,7 @@ const heart='<svg viewBox="0 0 24 24"><path d="M20.8 8.6c0 4-8.8 9.6-8.8 9.6S3.2
 function price(i){return bySlug.get(i.slug).price+sizes[i.size]}
 function count(){if($("#bagCount"))$("#bagCount").textContent=cart.reduce((a,i)=>a+i.qty,0)}
 function refreshHearts(){document.querySelectorAll("[data-favorite]").forEach(el=>{const on=saved.includes(el.dataset.favorite);el.setAttribute("aria-pressed",String(on));const p=bySlug.get(el.dataset.favorite);if(p)el.setAttribute("aria-label",(on?t("removeFavorite"):t("save"))+" "+p.name)})}
-function card(p){return `<article class="product-card" data-product-card><div class="product-visual"><a class="product-image" href="${artPath(p)}" aria-label="${html(t("view"))} ${html(p.name)}"><img class="print-image" src="/assets/prints/${p.slug}.webp" alt="${html(p.name)} · ${html(t("artwork"))}" width="512" height="512" loading="lazy"></a><button class="favorite-button" data-favorite="${p.slug}" aria-label="${html(t("save"))} ${html(p.name)}" aria-pressed="false">${heart}</button></div><div class="product-info"><div><h3><a class="product-title" href="${artPath(p)}">${html(p.name)}</a></h3><p class="product-meta">${html(p.style)} · ${html(t("print"))}</p></div><span class="price">${html(t("from"))} ${money(p.price)}</span></div></article>`}
+function card(p){return `<article class="product-card" data-product-card><div class="product-visual"><a class="product-image" href="${artPath(p)}" aria-label="${html(t("view"))} ${html(p.name)}"><img class="print-image${p.aspect==="portrait"?" portrait-print":""}" src="/assets/prints/${p.slug}.webp" alt="${html(p.name)} · ${html(t("artwork"))}" width="${p.aspect==="portrait"?1024:512}" height="${p.aspect==="portrait"?1536:512}" loading="lazy"></a><button class="favorite-button" data-favorite="${p.slug}" aria-label="${html(t("save"))} ${html(p.name)}" aria-pressed="false">${heart}</button></div><div class="product-info"><div><h3><a class="product-title" href="${artPath(p)}">${html(p.name)}</a></h3><p class="product-meta">${html(p.style)} · ${html(t("print"))}</p></div><span class="price">${html(t("from"))} ${money(p.price)}</span></div></article>`}
 function renderFavorites(){const el=$("#favoritesGrid");if(!el)return;el.innerHTML=saved.map(s=>card(bySlug.get(s))).join("");$("#favoritesEmpty").hidden=saved.length>0;refreshHearts()}
 document.addEventListener("click",e=>{const btn=e.target.closest("[data-favorite]");if(!btn)return;const slug=btn.dataset.favorite;if(!bySlug.has(slug))return;saved=saved.includes(slug)?saved.filter(x=>x!==slug):[...saved,slug];store(savedKey,saved);refreshHearts();renderFavorites()});
 const sort=$("#sort"),sortGrid=$("#sortableGrid");

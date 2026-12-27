@@ -39,3 +39,22 @@ footer .brand-lockup img{filter:brightness(1.075) contrast(1.025) invert(1) gray
 .category-links a{border:1px solid #d7d4c8;padding:7px 12px;text-decoration:none}
 .article-byline{font-size:12px;color:#68685e}
 @media(max-width:650px){.language-switch summary{padding:8px 1px}.utilities{gap:5px}.language-switch ul{right:-24px}.editorial-home,.editorial-category{padding-top:25px;padding-bottom:35px}}
+
+/* Botanical Archive: the featured collection retains the gallery’s original identity. */
+.botanical-home-hero .hero-content{background:#e8e9df}
+.botanical-home-hero h1{font-size:clamp(53px,6.3vw,96px);line-height:.99}
+.botanical-home-hero .hero-image img{object-position:center}
+.botanical-featured .section{padding-top:52px}
+.botanical-featured .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.product-image .portrait-print{aspect-ratio:2/3;width:auto;max-width:100%;height:100%;object-fit:contain;max-height:290px}
+.product-large.portrait-print{aspect-ratio:2/3;max-height:100%;width:auto;max-width:100%;object-fit:contain}
+.category-cover .botanical-lifestyle{width:100%;height:100%;max-height:none;border:0;box-shadow:none;object-fit:cover}
+.collection-image.portrait-print{object-fit:contain;background:#e9e3d5}
+.journal-card .portrait-print{object-fit:contain;background:#e9e3d5}
+@media(max-width:700px){.botanical-home-hero h1{font-size:clamp(48px,11.5vw,72px)}.botanical-featured .section{padding-top:36px}.botanical-featured .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.product-image .portrait-print{max-height:100%}}
+/* Focus-only keyboard navigation and full uncropped portrait previews. */
+.skip-link{position:absolute;left:10px;top:10px;z-index:100;transform:translateY(-150%);padding:10px 14px;background:var(--paper);border:2px solid var(--ink)}
+.skip-link:focus{transform:translateY(0)}
+.product-main-image:has(.portrait-print){position:relative}
+.product-main-image .portrait-print{position:absolute;inset:6%;height:88%;width:88%;max-height:none;max-width:none;object-fit:contain;border:0;box-shadow:none;filter:drop-shadow(3px 6px 8px #29291c30)}
+.product-image .portrait-print{position:absolute;inset:8%;height:84%;width:84%;max-height:none;max-width:none;object-fit:contain;border:0;box-shadow:none;filter:drop-shadow(2px 5px 6px #29291c30)}

@@ -48,3 +48,12 @@ shop, cart, checkout, searches, favorites and other nonindex pages. Only
 publish real offer/product structured data when actual authorized works,
 price, availability and checkout are confirmed. Review translations and
 legal policies before accepting orders.
+
+### Botanical Archive
+
+The home page now features the Vintage Botanical Prints collection at
+`/collections/vintage-botanical-prints/` (all six locales). New artwork is
+AI-generated and provided as web-resolution previews, not print-ready masters
+or historical originals. Print samples and production-resolution artwork,
+supplier, materials and delivery must be confirmed before enabling sales.
+The lavender plate uses portrait 2:3 sizing; the other new prints are square.

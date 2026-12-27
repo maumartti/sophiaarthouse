@@ -73,8 +73,8 @@ def generate_locales(base, out, pages, data, langs, domain, articles, seo):
         desc=tr(m['description'],lang)
         if desc==m['description']:
             desc={
-                '':tr('Discover art prints and wall art for the spaces you call home. Explore abstract, botanical, vintage-inspired and contemporary artwork.',lang),
-                'collections':tr('Explore nine collections, each with its own visual language and inspiration.',lang),
+                '':tr('Explore vintage botanical prints of flowers, ferns, palms and herbs at Sophia Art House. Discover antique-inspired wall art and other curated art collections.',lang),
+                'collections':tr('Explore art collections, each with its own visual language and inspiration.',lang),
                 'journal':tr('Ideas for living with art, creating thoughtful spaces and discovering visual styles.',lang),
                 'search':tr('Find artwork by name, style, palette or subject.',lang),
                 'favorites':tr('Your personal collection of favorite pieces, saved on this device.',lang),
@@ -117,7 +117,7 @@ def generate_locales(base, out, pages, data, langs, domain, articles, seo):
                     for p in ps[1:]:story.remove(p)
         if path=='': 
             # The visual headline needs a natural phrase rather than literal word substitutions.
-            variants={'es':('Arte para','vivirlo.'),'it':('Arte da','vivere.'),'fr':('L’art au','quotidien.'),'de':('Kunst zum','Wohlfühlen.'),'pt':('Arte para','viver.')}
+            variants={'es':('Láminas botánicas','vintage.'),'it':('Stampe botaniche','vintage.'),'fr':('Estampes botaniques','vintage.'),'de':('Botanische','Vintage-Drucke.'),'pt':('Gravuras botânicas','vintage.')}
             h=cls(root,'hero-content')[0].xpath('./h1')[0];set_text(h,variants[lang][0]);append(h,'br');append(h,'em',value=variants[lang][1])
         if path.startswith('art/'):
             p=prods[path.split('/')[-1]]
@@ -125,7 +125,7 @@ def generate_locales(base, out, pages, data, langs, domain, articles, seo):
             pal=cls(root,'palette')
             if pal:set_text(pal[0],translate_palette(p['palette'],lang))
     palette={
-      'Terracotta':'Terracota|Terracotta|Terre cuite|Terrakotta|Terracota','Cream':'Crema|Crema|Crème|Creme|Creme','Olive':'Oliva|Oliva|Olive|Oliv|Oliva','Ivory':'Marfil|Avorio|Ivoire|Elfenbein|Marfim','Blue':'Azul|Blu|Bleu|Blau|Azul','Coral':'Coral|Corallo|Corail|Koralle|Coral','Ink':'Tinta|Inchiostro|Encre|Tinte|Tinta','Green':'Verde|Verde|Vert|Grün|Verde','Gold':'Dorado|Oro|Or|Gold|Dourado','Umber':'Sombra|Terra d’ombra|Ombre|Umbra|Terra de sombra','Jade':'Jade|Giada|Jade|Jade|Jade','Black':'Negro|Nero|Noir|Schwarz|Preto','Sand':'Arena|Sabbia|Sable|Sand|Areia','Charcoal':'Carbón|Carbone|Charbon|Kohle|Carvão','Sage':'Salvia|Salvia|Sauge|Salbei|Sálvia','Ochre':'Ocre|Ocra|Ocre|Ocker|Ocre','Stone':'Piedra|Pietra|Pierre|Stein|Pedra','Taupe':'Topo|Tortora|Taupe|Taupe|Taupe','Grey':'Gris|Grigio|Gris|Grau|Cinza','Indigo':'Índigo|Indaco|Indigo|Indigo|Índigo','Crimson':'Carmesí|Cremisi|Cramoisi|Karmesin|Carmesim','Sepia':'Sepia|Seppia|Sépia|Sepia|Sépia','White':'Blanco|Bianco|Blanc|Weiß|Branco','Orange':'Naranja|Arancione|Orange|Orange|Laranja','Rust':'Óxido|Ruggine|Rouille|Rost|Ferrugem','Verdigris':'Verdigrís|Verderame|Vert-de-gris|Grünspan|Verdete','Burgundy':'Burdeos|Bordeaux|Bordeaux|Bordeauxrot|Bordô','Soft Pink':'Rosa suave|Rosa tenue|Rose doux|Zartrosa|Rosa suave'}
+      'Terracotta':'Terracota|Terracotta|Terre cuite|Terrakotta|Terracota','Cream':'Crema|Crema|Crème|Creme|Creme','Olive':'Oliva|Oliva|Olive|Oliv|Oliva','Ivory':'Marfil|Avorio|Ivoire|Elfenbein|Marfim','Blue':'Azul|Blu|Bleu|Blau|Azul','Coral':'Coral|Corallo|Corail|Koralle|Coral','Ink':'Tinta|Inchiostro|Encre|Tinte|Tinta','Green':'Verde|Verde|Vert|Grün|Verde','Gold':'Dorado|Oro|Or|Gold|Dourado','Umber':'Sombra|Terra d’ombra|Ombre|Umbra|Terra de sombra','Jade':'Jade|Giada|Jade|Jade|Jade','Black':'Negro|Nero|Noir|Schwarz|Preto','Sand':'Arena|Sabbia|Sable|Sand|Areia','Charcoal':'Carbón|Carbone|Charbon|Kohle|Carvão','Sage':'Salvia|Salvia|Sauge|Salbei|Sálvia','Ochre':'Ocre|Ocra|Ocre|Ocker|Ocre','Stone':'Piedra|Pietra|Pierre|Stein|Pedra','Taupe':'Topo|Tortora|Taupe|Taupe|Taupe','Grey':'Gris|Grigio|Gris|Grau|Cinza','Indigo':'Índigo|Indaco|Indigo|Indigo|Índigo','Crimson':'Carmesí|Cremisi|Cramoisi|Karmesin|Carmesim','Sepia':'Sepia|Seppia|Sépia|Sepia|Sépia','White':'Blanco|Bianco|Blanc|Weiß|Branco','Orange':'Naranja|Arancione|Orange|Orange|Laranja','Rust':'Óxido|Ruggine|Rouille|Rost|Ferrugem','Verdigris':'Verdigrís|Verderame|Vert-de-gris|Grünspan|Verdete','Burgundy':'Burdeos|Bordeaux|Bordeaux|Bordeauxrot|Bordô','Soft Pink':'Rosa suave|Rosa tenue|Rose doux|Zartrosa|Rosa suave','Violet':'Violeta|Viola|Violet|Violett|Violeta'}
     def translate_palette(p,lang):
         if lang=='en':return p
         return ' · '.join(palette.get(x,'|'.join([x]*5)).split('|')[codes.index(lang)-1] for x in p.split(' · '))

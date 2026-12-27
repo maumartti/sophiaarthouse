@@ -9,7 +9,10 @@
       "Look at the artwork from the distance at which you will normally see it. Fine marks reward a closer view; bold forms remain legible across a larger room. Leave some empty wall around a statement piece so its composition has room to breathe."
     ],
     "tip": "For a pair of prints, repeat one color or shape rather than choosing identical compositions.",
-    "related": ["minimalist-art-prints", "art-deco-prints"],
+    "related": [
+      "minimalist-art-prints",
+      "art-deco-prints"
+    ],
     "guide": "choosing-art-print-size"
   },
   "botanical-art-prints": {
@@ -22,7 +25,11 @@
       "When combining botanical art, a consistent frame and mat can unite different plant subjects. Light oak and ivory mats make a natural-looking pairing; darker frames emphasize line and contrast. Botanical artwork can also sit beside an abstract or minimalist piece when they share a similar palette."
     ],
     "tip": "For a three-print arrangement, vary the silhouettes of the plants and keep the margins consistent.",
-    "related": ["vintage-art-prints", "landscape-art-prints"],
+    "related": [
+      "vintage-botanical-prints",
+      "landscape-art-prints",
+      "vintage-art-prints"
+    ],
     "guide": "styling-botanical-art"
   },
   "vintage-travel-posters": {
@@ -35,7 +42,10 @@
       "For a home gallery, choose destinations or landscapes that carry a personal association. A single wide view is effective over a sideboard, while several smaller travel-themed works can tell a story in a hallway. Frame colors can pick up one hue from the artwork, while neutral mats help separate vivid posters from the wall."
     ],
     "tip": "A series can feel coherent if it follows a theme such as coastlines, mountains or memorable journeys.",
-    "related": ["landscape-art-prints", "vintage-art-prints"],
+    "related": [
+      "landscape-art-prints",
+      "vintage-art-prints"
+    ],
     "guide": "creating-a-gallery-wall"
   },
   "minimalist-art-prints": {
@@ -48,7 +58,10 @@
       "Minimalist pieces can work in both contemporary and traditional interiors. A restrained abstract work can soften an ornate room, and a figurative line study can add character to a modern workspace. If you hang several, vary the subject or line density rather than crowding the wall."
     ],
     "tip": "Test the arrangement from across the room. If a print disappears into its surroundings, try a contrasting mat or frame.",
-    "related": ["black-and-white-art-prints", "abstract-art-prints"],
+    "related": [
+      "black-and-white-art-prints",
+      "abstract-art-prints"
+    ],
     "guide": "choosing-art-print-size"
   },
   "landscape-art-prints": {
@@ -61,7 +74,10 @@
       "Landscapes can be hung together without looking repetitive if they have different treatments of weather, season or distance. For a gallery wall, connect them through the frame finish or a shared accent color rather than matching every subject."
     ],
     "tip": "Choose a landscape for the feeling it gives you first; then use dimensions and the frame to make it fit the room.",
-    "related": ["vintage-travel-posters", "japanese-art-prints"],
+    "related": [
+      "vintage-travel-posters",
+      "japanese-art-prints"
+    ],
     "guide": "creating-a-gallery-wall"
   },
   "art-deco-prints": {
@@ -74,7 +90,10 @@
       "Our examples are contemporary designs influenced by this historic aesthetic. They should not be confused with authenticated original posters or works from the Art Deco period. For collecting vintage originals, provenance and condition are separate considerations."
     ],
     "tip": "Pair a bold fan or sunburst motif with a quieter geometric print to keep a composition from feeling too busy.",
-    "related": ["abstract-art-prints", "vintage-art-prints"],
+    "related": [
+      "abstract-art-prints",
+      "vintage-art-prints"
+    ],
     "guide": "creating-a-gallery-wall"
   },
   "japanese-art-prints": {
@@ -87,7 +106,10 @@
       "The artwork in this preview is newly generated and inspired by broad visual traditions, not authenticated Japanese woodblock prints. If you want to collect a historical print, research the named artist, edition, publisher and provenance before treating it as an original."
     ],
     "tip": "Balance a visually detailed composition with a quieter surrounding wall rather than adding several competing decorative elements.",
-    "related": ["landscape-art-prints", "minimalist-art-prints"],
+    "related": [
+      "landscape-art-prints",
+      "minimalist-art-prints"
+    ],
     "guide": "choosing-art-print-size"
   },
   "black-and-white-art-prints": {
@@ -100,7 +122,10 @@
       "Black and white art is useful for connecting different visual styles within a gallery wall. A graphic study, a figurative line drawing and a scenic composition can coexist if their relative sizes and tones are balanced."
     ],
     "tip": "Check whether the darkest areas of each piece are spread evenly across a gallery wall rather than clustered at one end.",
-    "related": ["minimalist-art-prints", "abstract-art-prints"],
+    "related": [
+      "minimalist-art-prints",
+      "abstract-art-prints"
+    ],
     "guide": "creating-a-gallery-wall"
   },
   "vintage-art-prints": {
@@ -113,7 +138,26 @@
       "When styling a vintage-inspired collection, lean into a common material or color rather than recreating an entire period. Warm paper tones, aged-looking palettes and dark or natural wood frames can give different subjects a cohesive appearance. Pair them with modern furnishings for an interesting contrast."
     ],
     "tip": "A botanical study and a landscape can make a natural pair when their paper tone and frame finish are compatible.",
-    "related": ["botanical-art-prints", "vintage-travel-posters"],
+    "related": [
+      "botanical-art-prints",
+      "vintage-travel-posters"
+    ],
     "guide": "creating-a-gallery-wall"
+  },
+  "vintage-botanical-prints": {
+    "title": "Vintage Botanical Prints & Botanical Wall Art",
+    "description": "Explore vintage botanical prints of lavender, wild roses, ferns, palms and herbs. Discover antique-inspired unframed botanical wall art at Sophia Art House.",
+    "heading": "Decorating with vintage botanical prints",
+    "paragraphs": [
+      "Vintage botanical prints recall the illustrated natural-history plates that recorded the shapes, textures and colors of plants. Our Botanical Archive collection brings that aesthetic into contemporary interiors through newly created decorative art: lavender, wild roses, palms, ferns and aromatic herbs. The artwork is AI-generated for the gallery and is not a reproduction of an authenticated antique or a scientific reference.",
+      "A lavender or rose print can add a gentle floral accent to a bedroom or reading nook, while a dark fern can provide a striking contrast against a pale wall. Palm illustrations work well alongside woven textures and natural wood; herb illustrations bring the feeling of a garden into kitchen and dining spaces.",
+      "For a botanical gallery wall, combine two or three related subjects with similar paper tones and matching frames. These are intended as unframed paper prints; the frames in styled photographs are for inspiration. Final print paper, available sizes, pricing and shipping will be confirmed before the shop opens."
+    ],
+    "tip": "Pair three different plant silhouettes in the same wood frame finish to create a cohesive arrangement.",
+    "related": [
+      "botanical-art-prints",
+      "vintage-art-prints"
+    ],
+    "guide": "styling-botanical-art"
   }
 }
