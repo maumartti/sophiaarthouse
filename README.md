@@ -88,32 +88,77 @@ After import and setup, verify the admin password login, draft vs published post
 
 
 
-### Pinterest planner (five Pins per day)
+### Pinterest planner (seven Pins per day)
 
-Open `/admin/pinterest.php` after signing in as an administrator. Select existing
-catalogue previews and English published articles with real image covers, or
-upload original JPEG, PNG or WebP images. Each Pin has an editable title, board,
-description, destination and keywords. Review the text and ensure the
-destination is ready before sharing. Do not advertise products or checkout that
-are not available.
+Open `/admin/pinterest.php` as an administrator. Select catalogue previews,
+published English articles, uploaded original artwork, or images from the AI
+gallery. Each Pin has an editable title, board, description, destination and
+keywords. Review the image and text before publishing. Never advertise products
+or checkout that are not available.
 
-Choose a start date (tomorrow or later). Up to 150 distinct image URLs can be
-scheduled per batch, at 09:00, 12:00, 15:00, 18:00 and 21:00 Cancún time.
-The CSV includes the official Pinterest columns and UTC publication timestamps.
-The browser converts WebP previews to JPEG for bulk import, using the existing
-authenticated image-upload handler and writable public blog image directory.
-Only upload images you can publish publicly. JPEGs are intentionally retained
-after the draft is cleared or downloaded so scheduled Pins can fetch them.
-The draft is stored in this browser, not in MySQL; no additional SQL import or
-Pinterest API credentials are necessary.
+Choose a start date (tomorrow or later). Schedule **196 Pins over 28 days**
+at 08:00, 10:00, 12:00, 15:00, 17:00, 19:00 and 21:00 Cancún time, keeping
+each CSV below Pinterest's 200-Pin bulk upload limit. The timestamps in the
+CSV are UTC. The browser converts WebP artwork previews to public JPEGs;
+only upload images you are permitted to publish. The draft is stored in the
+current browser. Public JPEGs are retained so scheduled Pins can fetch them.
 
-Download the CSV and import it once in Pinterest Business → Settings →
-Import content → Upload CSV. Confirm that Pinterest accepted the scheduled
-Pins, then clear the draft and choose the next start date. Downloading a CSV
-does not publish the Pins or confirm that Pinterest accepted them. The planner
-does not track publication history across batches or generate new artwork.
+Download and upload the CSV once via Pinterest Business → Settings →
+Import content → Upload CSV. Confirm that Pinterest accepted the schedule,
+then clear the draft and choose the next batch's start date. The system does
+not publish until Pinterest accepts the CSV. It does not automatically track
+publication history across batches.
 
-Official format: https://help.pinterest.com/en/business/article/bulk-upload-video-pins
-Run planner JavaScript tests with `node tests/pinterest-planner.test.cjs`.
-On the real host validate PHP with `php8.3 -l dist/admin/pinterest.php` and
-test a small batch before importing a full month.
+#### Optional AI image generation
+
+OpenAI API charges separately from a ChatGPT subscription. The generator
+uses `gpt-image-2.6-flare`, 1024 × 1536 JPEG output, one image per request.
+Configure a restricted, funded OpenAI API project and run interactively:
+
+```sh
+cd /var/www/sophiaarthouse
+sudo php8.3 bin/configure-pinterest-ai.php
+```
+
+Enter the OpenAI key at the hidden prompt and a maximum number of generation
+attempts per day (default 7, configurable from 1 to 196). The key is kept at
+`/etc/sophiaarthouse/pinterest-ai.php` with root:www-data permissions, and private
+gallery records live in `/var/lib/sophiaarthouse/pinterest-ai`. The existing
+`rate_limits` database table atomically reserves each API attempt; no schema
+migration is needed. Failed and timed-out attempts count toward the daily
+limit to prevent unintentional repeated charges. Never commit or share keys.
+
+In the admin, select an art theme and Pinterest search focus, propose seven
+subjects or write your own, choose a public destination URL and quality,
+then explicitly confirm generation. The artwork is saved as a public JPEG,
+recorded privately, and added to the draft with editable English metadata.
+The latest 300 generated images are available in the library. If a request
+times out, check the gallery and OpenAI usage before trying again; there are
+no automatic retries. If the PHP-FPM/Apache request times out too early,
+review the Sophia-specific proxy and execution timeouts before increasing
+them. Generation can take considerably longer than a normal page load.
+
+Search focus choices use the owner-supplied Pinterest search research:
+wall art (1.3M), wall art prints (109K), wall art living room (98K),
+wall art painting (41K), wall art above bed (7.4K), wall art funky (4.1K),
+and wall art living room decor ideas (3.1K). These are unverified directional
+search estimates, not guaranteed traffic. The 3D Warehouse query was excluded
+because it is unrelated to Sophia Art House. Interior-focused terms generate
+appropriate original room inspiration rather than simply keyword stuffing.
+
+Official CSV format: https://help.pinterest.com/en/business/article/bulk-upload-video-pins
+Image API docs: https://developers.openai.com/api/docs/guides/image-generation
+
+Run offline checks (no billable calls):
+
+```sh
+node tests/pinterest-planner.test.cjs
+php8.3 -l app/pinterest-ai.php
+php8.3 -l dist/admin/pinterest.php
+php8.3 -l bin/configure-pinterest-ai.php
+php8.3 tests/pinterest-ai.test.php
+```
+
+Before generating larger batches, test one image with your actual OpenAI
+credentials, verify the JPEG is publicly reachable, review the metadata, and
+import a small scheduled CSV in Pinterest Business.
