@@ -86,3 +86,34 @@ Write a draft from Admin → New post; choose a language, title, slug, cover ima
 
 After import and setup, verify the admin password login, draft vs published post in Journal, localized post URL, sitemap, image upload, account email verification/reset, Google callback, and newsletter confirmation/unsubscribe. Ensure only the actual site's PHP handler is changed. Existing catalog previews are not automatically sold; their live static storefront remains unchanged.
 
+
+
+### Pinterest planner (five Pins per day)
+
+Open `/admin/pinterest.php` after signing in as an administrator. Select existing
+catalogue previews and English published articles with real image covers, or
+upload original JPEG, PNG or WebP images. Each Pin has an editable title, board,
+description, destination and keywords. Review the text and ensure the
+destination is ready before sharing. Do not advertise products or checkout that
+are not available.
+
+Choose a start date (tomorrow or later). Up to 150 distinct image URLs can be
+scheduled per batch, at 09:00, 12:00, 15:00, 18:00 and 21:00 Cancún time.
+The CSV includes the official Pinterest columns and UTC publication timestamps.
+The browser converts WebP previews to JPEG for bulk import, using the existing
+authenticated image-upload handler and writable public blog image directory.
+Only upload images you can publish publicly. JPEGs are intentionally retained
+after the draft is cleared or downloaded so scheduled Pins can fetch them.
+The draft is stored in this browser, not in MySQL; no additional SQL import or
+Pinterest API credentials are necessary.
+
+Download the CSV and import it once in Pinterest Business → Settings →
+Import content → Upload CSV. Confirm that Pinterest accepted the scheduled
+Pins, then clear the draft and choose the next start date. Downloading a CSV
+does not publish the Pins or confirm that Pinterest accepted them. The planner
+does not track publication history across batches or generate new artwork.
+
+Official format: https://help.pinterest.com/en/business/article/bulk-upload-video-pins
+Run planner JavaScript tests with `node tests/pinterest-planner.test.cjs`.
+On the real host validate PHP with `php8.3 -l dist/admin/pinterest.php` and
+test a small batch before importing a full month.
