@@ -9,11 +9,21 @@ function repair_pinterest_storage(string $private): void {
     $public=config()['public_upload_dir']??'';
     $expected=dirname(__DIR__).'/dist/uploads/blog';
     if ($public!==$expected) throw new RuntimeException('Configured public_upload_dir differs from '.$expected.'. Check /etc/sophiaarthouse/config.php before changing permissions.');
+    // mkdir(..., 0750, true) can leave the parent root:root and inaccessible
+    // to www-data, even when the leaf directory has correct permissions.
+    $parent=dirname($private);
+    if ($parent!=='/var/lib/sophiaarthouse' || is_link($parent)) throw new RuntimeException('Unexpected private gallery parent directory.');
+    if (!is_dir($parent) && !mkdir($parent,0750,true)) throw new RuntimeException('Cannot create '.$parent);
+    if (!chown($parent,'root') || !chgrp($parent,'www-data') || !chmod($parent,0750)) throw new RuntimeException('Cannot configure '.$parent);
     foreach ([$private=>0750,$public=>0755] as $folder=>$mode) {
         if (is_link($folder) || is_link(dirname($folder))) throw new RuntimeException('Refusing to change a symlink: '.$folder);
         if (!is_dir($folder) && !mkdir($folder,$mode,true)) throw new RuntimeException('Cannot create '.$folder);
         if (!chown($folder,'www-data') || !chgrp($folder,'www-data') || !chmod($folder,$mode)) throw new RuntimeException('Cannot configure '.$folder);
-        fwrite(STDOUT,"Storage ready: ".$folder.PHP_EOL);
+        // Verify access as the Apache/PHP-FPM account, not merely as root.
+        $output=[]; $status=0;
+        exec('runuser -u www-data -- test -w '.escapeshellarg($folder).' && runuser -u www-data -- test -x '.escapeshellarg($folder),$output,$status);
+        if ($status!==0) throw new RuntimeException('www-data cannot access '.$folder.'. Inspect ancestor permissions with namei -l.');
+        fwrite(STDOUT,"Storage ready (www-data verified): ".$folder.PHP_EOL);
     }
 }
 $tmp=null;
