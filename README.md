@@ -240,3 +240,23 @@ Use Create bedroom mockup on existing saved artworks without another API
 request. Bedroom mockups target Bedroom Wall Art and wall art above bed,
 and each room version also appears on the published product preview.
 Existing living-room mockups retain their IDs and URLs. No new SQL migration.
+
+### Combined sitemap for Google Search Console
+
+Submit `https://sophiaarthouse.com/sitemap`. This XML sitemap index references
+the existing multilingual static page sitemap, published blog posts and
+published dynamic product previews. The PHP child sitemaps remain live and
+do not need to be rebuilt as posts or products are published. The equivalent
+`/sitemap-index.xml` is available as a conventional XML URL.
+
+After pulling the changes, configure Apache to serve the extensionless
+URL with the XML content type:
+
+```sh
+cd /var/www/sophiaarthouse
+git pull --ff-only
+sudo bash bin/install-sitemap.sh
+```
+
+The installer only adds a content-type directive scoped to the Sophia public
+directory; it leaves other virtual hosts and PHP settings untouched.
