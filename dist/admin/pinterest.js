@@ -51,25 +51,56 @@
         [title, board, description, keywords].forEach(csvCell);
         return { title, board, description, keywords, image, link };
     }
+    // Keep variants of the same artwork on separate days. Allocate paired
+    // groups to the least occupied distinct days, then fill with single Pins.
+    function schedulePlan(rows) {
+        if (!rows.length) return {slots:[],days:0};
+        const groups=new Map(), singles=[];
+        rows.forEach((row,i)=>{
+            if (!row.pair_id) singles.push(i);
+            else {
+                if (!groups.has(row.pair_id)) groups.set(row.pair_id,[]);
+                groups.get(row.pair_id).push(i);
+            }
+        });
+        const paired=[...groups.values()].filter(g=>g.length>1).sort((a,b)=>b.length-a.length);
+        for(const g of groups.values()) if(g.length===1) singles.push(g[0]);
+        const days=Math.max(Math.ceil(rows.length/DAILY),...paired.map(g=>g.length));
+        if(days>28) throw new Error('This batch cannot fit within 28 days.');
+        const bins=Array.from({length:days},()=>[]);
+        for(const group of paired) {
+            const choices=bins.map((bin,i)=>({i,n:bin.length})).sort((a,b)=>a.n-b.n||a.i-b.i);
+            group.forEach((index,j)=>bins[choices[j].i].push(index));
+        }
+        singles.sort((a,b)=>a-b).forEach(index=>{
+            const bin=bins.find(b=>b.length<DAILY);
+            if(!bin) throw new Error('This batch cannot fit within the daily limit.');
+            bin.push(index);
+        });
+        const slots=[];
+        bins.forEach((bin,d)=>bin.sort((a,b)=>a-b).forEach((index,j)=>{slots[index]=d*DAILY+j;}));
+        return {slots,days};
+    }
     function prepare(rows, start, base, today, requireJpeg = false) {
         if (!rows.length || rows.length > MAX) throw new Error('Choose between 1 and 196 distinct Pins.');
         if (parseDay(start) < parseDay(today)) throw new Error('Choose tomorrow or a later date.');
         const originals = new Set(), exported = new Set();
+        const plan=schedulePlan(rows);
         return rows.map((row, index) => {
             try {
                 const value = validateRow(row, base, requireJpeg);
                 const original = ownUrl(row.image, base, true);
                 if (originals.has(original) || exported.has(value.image)) throw new Error('Duplicate image. Each Pin in this batch needs a distinct image.');
                 originals.add(original); exported.add(value.image);
-                return [value.title, value.image, value.board, '', value.description, value.link, slot(start, index).utc, value.keywords];
+                return [value.title, value.image, value.board, '', value.description, value.link, slot(start, plan.slots[index]).utc, value.keywords];
             } catch (err) { throw new Error('Pin ' + (index + 1) + ': ' + err.message); }
-        });
+        }).sort((a,b)=>a[6].localeCompare(b[6]));
     }
     function makeCsv(rows, start, base, today) {
         return [HEADERS, ...prepare(rows,start,base,today,true)].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
     }
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { HEADERS, DAILY, MAX, parseDay, slot, ownUrl, prepare, makeCsv };
+        module.exports = { HEADERS, DAILY, MAX, parseDay, slot, ownUrl, schedulePlan, prepare, makeCsv };
         return;
     }
 
@@ -97,7 +128,7 @@
     }
     function setBusy(value) {
         busy = value;
-        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-ai-theme,#pin-ai-quality,#pin-ai-focus,#pin-ai-link,#pin-ai-subjects,#pin-ai-suggest,#pin-ai-generate,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
+        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-ai-theme,#pin-ai-quality,#pin-ai-mode,#pin-ai-focus,#pin-ai-link,#pin-ai-subjects,#pin-ai-suggest,#pin-ai-generate,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
         if (!value) refresh();
     }
     function element(tag, className, content) {
@@ -132,6 +163,20 @@
             const button = btn(selected.has(item.image) ? 'Added' : 'Add Pin', () => { if (!busy && add(item)) { persist(); refresh(); } });
             button.disabled = busy || rows.length >= MAX || selected.has(item.image);
             tile.append(img,element('strong','',item.title),element('small','',item.kind),button);
+            if(item.variant==='artwork' && item.id && ai.enabled) {
+                const mock=btn('Create / add mockup',async()=>{
+                    if(busy||rows.length>=MAX)return;
+                    setBusy(true);
+                    try {
+                        const result=await createMockup(item);
+                        const added=add(result);persist();
+                        aiStatus(added?'Mockup saved and added to the batch. No image API charge.':'Mockup is already in the batch.');
+                    } catch(err){aiStatus(err.message,true);}
+                    finally{setBusy(false);}
+                });
+                mock.disabled=busy||rows.length>=MAX;
+                tile.append(mock);
+            }
             root.append(tile);
         }
         if (!root.children.length) root.append(element('p','','No matching images.'));
@@ -153,12 +198,13 @@
         if (!rows.length) {
             root.append(element('p','','No Pins yet. Choose art from the catalogue or upload your own images.')); return;
         }
+        const plan=schedulePlan(rows);
         rows.forEach((row,i) => {
             const box = element('article','pin-row');
             const info = element('div'), img = element('img');
             img.src = row.media || row.image; img.alt = row.title; img.loading = 'lazy';
             let when = 'Select a date';
-            try { when = slot(start.value,i).local; } catch {}
+            try { when = slot(start.value,plan.slots[i]).local; } catch {}
             info.append(img,element('span','pin-when',when));
             const fields = element('div','pin-fields');
             fields.append(field(row,'title','Title',false,100,true),field(row,'board','Board',false,100,false),
@@ -171,9 +217,10 @@
     }
     function refresh() {
         $('pin-count').textContent = rows.length + ' / ' + MAX;
-        $('pin-days').textContent = String(Math.ceil(rows.length/DAILY));
+        const plan=schedulePlan(rows);
+        $('pin-days').textContent = String(plan.days);
         let range = '—';
-        try { if(rows.length) range = start.value.slice(5) + ' → ' + slot(start.value,rows.length-1).local.slice(5,10); } catch {}
+        try { if(rows.length) range = start.value.slice(5) + ' → ' + slot(start.value,(plan.days-1)*DAILY).local.slice(5,10); } catch {}
         $('pin-range').textContent = range;
         $('pin-export').disabled = busy || !rows.length;
         $('pin-clear').disabled = busy || !rows.length;
@@ -217,6 +264,49 @@
         if (!response.ok || !data.url) throw new Error(data.error || 'Upload failed.');
         return ownUrl(data.url,cfg.baseUrl,true);
     }
+    function loadImage(url) {
+        return new Promise((resolve,reject)=>{
+            const image=new Image();
+            image.onload=()=>resolve(image);
+            image.onerror=()=>reject(new Error('Could not load the artwork or room template.'));
+            image.src=url;
+        });
+    }
+    async function createMockup(art) {
+        const existing=cfg.items.find(item=>item.variant==='mockup'&&item.pair_id===art.id);
+        if(existing)return existing;
+        if(!window.SOPHIA_MOCKUP_BACKGROUND)throw new Error('The room template is missing. Reload this page.');
+        const [room,artwork]=await Promise.all([loadImage(window.SOPHIA_MOCKUP_BACKGROUND),loadImage(ownUrl(art.image,cfg.baseUrl,true))]);
+        const canvas=document.createElement('canvas');
+        canvas.width=1024;canvas.height=1536;
+        const ctx=canvas.getContext('2d');
+        if(!ctx)throw new Error('This browser cannot create the mockup.');
+        ctx.drawImage(room,0,0,1024,1536);
+        // A subtle wooden frame, cream mat and shadow on the empty wall.
+        const x=235,y=105,w=554,h=820;
+        ctx.save();
+        ctx.shadowColor='rgba(39,29,20,.31)';ctx.shadowBlur=23;
+        ctx.shadowOffsetX=9;ctx.shadowOffsetY=16;
+        ctx.fillStyle='#70503b';ctx.fillRect(x,y,w,h);ctx.restore();
+        const frame=ctx.createLinearGradient(x,y,x+w,y+h);
+        frame.addColorStop(0,'#a2805e');frame.addColorStop(.46,'#78583c');frame.addColorStop(1,'#59412c');
+        ctx.fillStyle=frame;ctx.fillRect(x,y,w,h);
+        ctx.fillStyle='#4c3b2f';ctx.fillRect(x+12,y+12,w-24,h-24);
+        ctx.fillStyle='#f7f1e4';ctx.fillRect(x+16,y+16,w-32,h-32);
+        const aw=478,ah=717,ax=(1024-aw)/2,ay=y+(h-ah)/2;
+        ctx.fillStyle='#b4a999';ctx.fillRect(ax-2,ay-2,aw+4,ah+4);
+        ctx.drawImage(artwork,ax,ay,aw,ah);
+        const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Mockup conversion failed.')),'image/jpeg',.9));
+        const body=new FormData();
+        body.append('csrf',cfg.csrf);body.append('action','save_mockup');body.append('source',art.id);body.append('image',blob,'mockup.jpg');
+        const response=await fetch('/admin/pinterest.php',{method:'POST',body,credentials:'same-origin'});
+        let data;
+        try{data=await response.json();}catch{throw new Error('Could not save mockup. Reload the library and try Create / add mockup.');}
+        if(!response.ok||!data.row)throw new Error(data.error||'Could not save mockup.');
+        ownUrl(data.row.image,cfg.baseUrl,true);
+        cfg.items.unshift(data.row);
+        return data.row;
+    }
     const suggestions = {
         botanical:['Wild roses and fern leaves','Lavender stems in bloom','Delicate lily of the valley','A branch of olive leaves','Blue cornflower specimens','Wild chamomile flowers','Eucalyptus and seed pods','Soft pink peony blossoms','A climbing jasmine vine','A maidenhair fern study','White anemones and leaves','An artichoke with intricate foliage','Orange nasturtium blooms','A red poppy against ivory paper','Dried grasses and seed heads','A magnolia branch in spring'],
         floral:['Pink and cream garden roses','Blue hydrangeas in a simple vase','Wildflowers in a meadow at dawn','White tulips with soft green leaves','Cottage garden sweet peas','Coral dahlias and delicate foliage','A loose bouquet of lavender','Lemon-yellow ranunculus','Delicate white cosmos blossoms','A meadow of tiny daisies','Dusky pink magnolias','Violet irises and soft shadows','A wreath of white flowers','Blush carnations and green stems'],
@@ -250,15 +340,16 @@
     $('pin-ai-generate').addEventListener('click',async()=>{
         if(busy||!ai.enabled)return;
         const subjects=$('pin-ai-subjects').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-        const theme=$('pin-ai-theme').value, quality=$('pin-ai-quality').value, focus=$('pin-ai-focus').value;
+        const theme=$('pin-ai-theme').value, quality=$('pin-ai-quality').value, focus=$('pin-ai-focus').value, mode=$('pin-ai-mode').value;
         const link=$('pin-ai-link').value.trim();
         if(!subjects.length||subjects.length>7) return aiStatus('Enter 1–7 subjects, one per line.',true);
         if(subjects.some(s=>[...s].length<3||[...s].length>110||/^[=+\-@]/.test(s)) || new Set(subjects.map(s=>s.toLowerCase())).size!==subjects.length) return aiStatus('Use distinct subjects between 3 and 110 characters.',true);
         if(subjects.length>ai.remaining) return aiStatus('You only have '+ai.remaining+' generation attempts remaining today.',true);
-        if(rows.length+subjects.length>MAX) return aiStatus('There is not enough room in this batch.',true);
+        const pinCount=subjects.length*(mode==='both'?2:1);
+        if(rows.length+pinCount>MAX) return aiStatus('There is not enough room in this batch.',true);
         try { ownUrl(link,cfg.baseUrl); if(!link) throw new Error('Enter a public destination URL.'); }
         catch(err){return aiStatus(err.message,true);}
-        if(!confirm('Generate '+subjects.length+' original images using OpenAI? This uses paid API requests, billed separately. No automatic retries.'))return;
+        if(!confirm('Generate '+subjects.length+' artworks using '+subjects.length+' paid OpenAI requests and add '+pinCount+' Pins? Mockups use no additional image API requests. No automatic retries.'))return;
         setBusy(true);
         let count=0;
         try {
@@ -276,14 +367,23 @@
                 const row=data.row;
                 ownUrl(row.image,cfg.baseUrl,true);
                 cfg.items.unshift(row);
-                if(!add(row))throw new Error('Artwork saved, but not added. Find it in the library.');
-                count++;persist();
+                count++;
+                if(mode!=='mockup') {
+                    if(!add(row))throw new Error('Artwork saved, but not added. Find it in the library.');
+                    persist();
+                }
+                if(mode!=='artwork'){
+                    aiStatus('Creating room mockup for '+subject+' (no extra API charge)…');
+                    const mock=await createMockup(row);
+                    if(!add(mock))throw new Error('Mockup saved, but not added. Find it in the library.');
+                    persist();
+                }
             }
             $('pin-ai-subjects').value='';
-            aiStatus(count+' images saved and added to your draft. Review the images and text before exporting.');
+            aiStatus(count+' artworks created; '+pinCount+' Pins added to the draft. Review the images and text before exporting.');
         } catch(err) {
             $('pin-ai-subjects').value=subjects.slice(count).join('\n');
-            aiStatus(count+' images saved before an error: '+err.message,true);
+            aiStatus(count+' artworks saved before an error: '+err.message+' Use Create / add mockup on a saved artwork to finish it without paying again.',true);
         } finally {setBusy(false);}
     });
 
@@ -342,7 +442,7 @@
             link.href=url; link.download='sophia-pinterest-'+start.value+'.csv';
             document.body.append(link); link.click(); link.remove();
             setTimeout(()=>URL.revokeObjectURL(url),1000);
-            status('CSV downloaded: '+rows.length+' Pins across '+Math.ceil(rows.length/DAILY)+' days. Import it in Pinterest Business to publish on schedule.');
+            status('CSV downloaded: '+rows.length+' Pins across '+schedulePlan(rows).days+' days. Import it in Pinterest Business to publish on schedule.');
         } catch(err) { status(err.message,true); }
         finally { setBusy(false); }
     });
