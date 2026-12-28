@@ -172,4 +172,12 @@ for p in PRODS:
   f.parent.mkdir(parents=True,exist_ok=True)
   f.write_text(f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,follow"><title>{esc(p["name"])} | Sophia Art House</title><link rel="canonical" href="{DOMAIN+target}"><meta http-equiv="refresh" content="0; url={target}"></head><body><a href="{target}">View {esc(p["name"])}</a></body></html>',encoding='utf-8')
 
+# Add the owner's Google Tag Manager container to each generated public head.
+analytics=(BASE/'app'/'analytics-head.html').read_text(encoding='utf-8').strip()
+for file in OUT.rglob('index.html'):
+    source=file.read_text(encoding='utf-8')
+    if 'GTM-T52Z7N5G' not in source:
+        if '<head>' not in source: raise ValueError(f'Missing head in {file}')
+        file.write_text(source.replace('<head>','<head>'+analytics,1),encoding='utf-8')
+
 print(f"Generated {sum(1 for _ in OUT.rglob('index.html'))} pages")

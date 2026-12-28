@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { HEADERS, DAILY, MAX, slot, schedulePlan, prepare, makeCsv, ownUrl } = require('../dist/admin/pinterest.js');
+const { HEADERS, DAILY, MAX, slot, schedulePlan, prepare, makeCsv, ownUrl, generateSubjects, subjectLines } = require('../dist/admin/pinterest.js');
 const base='https://sophiaarthouse.com/';
 const start='2026-12-28';
 const first={image:base+'assets/prints/rose.webp',media:base+'uploads/blog/rose.jpg',title:'Rose "study"',board:'Vintage Botanical Prints',description:'Flower, vintage art',link:base+'art/rose/',keywords:'vintage, botanical'};
@@ -41,3 +41,26 @@ for(let n=1;n<=196;n++){
   assert.ok(p.slots.every(i=>i<196));
 }
 console.log('Paired artwork and mockup schedule tests passed.');
+
+const themes=['botanical','botanical-drawing','botanical-monochrome','floral','landscape','storybook','still-life','abstract','minimalist','nature','illustration'];
+for (const theme of themes) {
+    const generated=[];
+    for(let i=0;i<25;i++) {
+        const subjects=generateSubjects(theme,generated,[],()=>0.5);
+        assert.equal(subjects.length,7);
+        assert.equal(new Set(subjects).size,7);
+        for (const subject of subjects) {
+            assert.ok(subject.length<=110);
+            assert.ok(!generated.includes(subject));
+        }
+        generated.push(...subjects);
+    }
+}
+const previous=generateSubjects('botanical',[],[],()=>0.5);
+assert.ok(generateSubjects('botanical',[],previous,()=>0.5).every(s=>!previous.includes(s)));
+assert.deepEqual(subjectLines('One\n\nTwo\r\n Three '),['One','Two','Three']);
+const auto=generateSubjects('auto',[],[],()=>0.5);
+assert.equal(auto.length,7);
+assert.equal(new Set(auto.map(x=>x.split(':')[0])).size,7);
+assert.equal(generateSubjects('auto',auto,[],()=>0.5).filter(x=>auto.includes(x)).length,0);
+console.log('Subject generator tests passed for all themes and automatic selection, without duplicate ideas.');

@@ -7,13 +7,48 @@ const PINTEREST_AI_MODEL = 'gpt-image-2.6-flare';
 function pinterest_ai_themes(): array {
     return [
         'botanical' => ['board'=>'Vintage Botanical Prints','style'=>'vintage botanical plate, fine ink, natural pigments and warm ivory paper','keywords'=>'vintage botanical prints, botanical illustration, botanical wall art'],
+        'botanical-drawing' => ['board'=>'Botanical Drawings & Sketches','style'=>'refined original botanical pencil drawing, precise graphite details and delicate strokes on warm white paper','keywords'=>'botanical drawing, botanical sketch, plant drawing, botanical art'],
+        'botanical-monochrome' => ['board'=>'Black & White Botanical Art','style'=>'original black and white botanical illustration, monochrome fine ink engraving and crisp botanical detail, no added color','keywords'=>'botanical illustration black and white, black and white botanical art, botanical line art, botanical prints'],
         'floral' => ['board'=>'Vintage Floral Art','style'=>'elegant floral watercolour and hand-painted antique-inspired paper texture','keywords'=>'vintage floral art, flower painting, floral wall decor'],
         'landscape' => ['board'=>'Landscape Art Prints','style'=>'atmospheric painterly landscape, soft natural light and subtle brushwork','keywords'=>'landscape art, nature painting, vintage landscape print'],
         'storybook' => ['board'=>'Cottagecore Art Inspiration','style'=>'whimsical original storybook illustration, muted natural palette and richly textured watercolour','keywords'=>'cottagecore art, storybook illustration, whimsical art'],
         'still-life' => ['board'=>'Vintage Still Life Art','style'=>'refined vintage-inspired still life with nuanced painterly light and natural textures','keywords'=>'still life art, vintage painting, kitchen wall art'],
         'abstract' => ['board'=>'Abstract Art Prints','style'=>'original abstract composition with organic forms, balanced visual rhythm and gentle contemporary colours','keywords'=>'abstract wall art, modern art, neutral decor'],
+        'illustration' => ['board'=>'Art & Illustration','style'=>'original fine-art illustration, thoughtful composition and sophisticated visual details','keywords'=>'art illustration, original art, wall art inspiration'],
+        'nature' => ['board'=>'Nature & Wildlife Art','style'=>'original natural-history illustration, expressive animal and bird studies, soft natural tones and refined details','keywords'=>'nature illustration, wildlife art, bird art, animal wall art'],
         'minimalist' => ['board'=>'Minimalist Art Prints','style'=>'minimalist fine-art illustration with generous negative space, refined lines and warm neutral tones','keywords'=>'minimalist art, minimal wall decor, simple illustration'],
     ];
+}
+
+// In Auto mode, select a relevant board and art treatment from the subject.
+function pinterest_ai_resolve_theme(string $theme,string $subject): string {
+    if ($theme!=='auto') {
+        if (!isset(pinterest_ai_themes()[$theme])) throw new DomainException('Choose an art theme.');
+        return $theme;
+    }
+    $s=mb_strtolower($subject);
+    $plant=preg_match('~\b(botanical|plant|leaf|leaves|fern|flower|floral|rose|lavender|olive branch|blossom|wildflower|orchid|tulip|hydrangea|foliage|herb|poppy|peony)s?\b~u',$s);
+    if ($plant && preg_match('~black and white|black & white|monochrome|pen and ink~u',$s)) return 'botanical-monochrome';
+    if ($plant && preg_match('~drawing|sketch|graphite|pencil|line art~u',$s)) return 'botanical-drawing';
+    if (preg_match('~^abstract|^minimalist|^storybook|^still life|^landscape|^wildlife|^floral|^vintage botanical~u',$s,$m)) {
+        return ['abstract'=>'abstract','minimalist'=>'minimalist','storybook'=>'storybook','still life'=>'still-life','landscape'=>'landscape','wildlife'=>'nature','floral'=>'floral','vintage botanical'=>'botanical'][$m[0]];
+    }
+    if (preg_match('~storybook|fairy[- ]?tale|whimsical|enchanted|cottagecore~u',$s)) return 'storybook';
+    if (preg_match('~abstract|geometric|organic shapes~u',$s)) return 'abstract';
+    if (preg_match('~minimalist|minimalism~u',$s)) return 'minimalist';
+    if (preg_match('~still life|bowl|tablecloth|teacup|ceramic|fruit|vase~u',$s)) return 'still-life';
+    if (preg_match('~landscape|mountain|countryside|coast|river|valley|forest|meadow|lake|sailboat~u',$s)) return 'landscape';
+    if (preg_match('~wildlife|bird|butterfly|fox|rabbit|deer|squirrel|owl|animal~u',$s)) return 'nature';
+    if (preg_match('~floral|bouquet|blossom|rose|flower|peony|tulip|hydrangea~u',$s)) return 'floral';
+    if ($plant) return 'botanical';
+    return 'illustration';
+}
+
+function pinterest_ai_mockup_board(string $theme): string {
+    if (in_array($theme,['botanical','botanical-drawing','botanical-monochrome'],true)) return 'Botanical Wall Decor';
+    if ($theme==='floral') return 'Floral Wall Decor';
+    if ($theme==='abstract') return 'Abstract Wall Decor';
+    return 'Living Room Wall Art';
 }
 
 // Search terms supplied by the site owner. Volumes are directional estimates,
@@ -94,6 +129,7 @@ function pinterest_ai_link(string $link): string {
 // Separate request construction and image validation make it possible to test
 // without sending a billable API request.
 function pinterest_ai_payload(string $theme, string $subject, string $quality, string $focus='prints'): array {
+    $theme=pinterest_ai_resolve_theme($theme,$subject);
     $themes=pinterest_ai_themes();
     $focuses=pinterest_ai_focuses();
     if (!isset($focuses[$focus])) throw new DomainException('Choose a relevant search focus.');
@@ -161,13 +197,16 @@ function pinterest_ai_atomic_write(string $dir,string $name,string $contents,int
 }
 
 function pinterest_ai_generate(array $settings,string $theme,string $subject,string $quality,string $link,string $focus='prints'): array {
+    $theme=pinterest_ai_resolve_theme($theme,$subject);
     $payload=pinterest_ai_payload($theme,$subject,$quality,$focus);
     $link=pinterest_ai_link($link);
     $public=config()['public_upload_dir'];
     $private=$settings['dir'];
     // Validate storage before spending any money on the external API.
-    if (!is_dir($private)||!is_writable($private)||!is_dir($public)||!is_writable($public))
-        throw new DomainException('The image storage directory is not writable. Run the Pinterest AI configuration script.');
+    if (!is_dir($private)||!is_writable($private))
+        throw new DomainException('Private gallery storage is not writable. Run sudo php8.3 bin/configure-pinterest-ai.php --repair-storage.');
+    if (!is_dir($public)||!is_writable($public))
+        throw new DomainException('Public image upload directory is not writable. Run sudo php8.3 bin/configure-pinterest-ai.php --repair-storage.');
     if (!function_exists('curl_init')) throw new DomainException('Install the PHP cURL extension.');
     if (function_exists('set_time_limit')) @set_time_limit(150);
     $remaining=pinterest_ai_reserve($settings['limit']);
@@ -182,7 +221,12 @@ function pinterest_ai_generate(array $settings,string $theme,string $subject,str
     $seo=pinterest_ai_focuses()[$artFocus];
     // Preserve the search focus even for long subjects. Use a natural title,
     // the exact relevant keyword in the keyword list, and no offer claims.
-    $titleSuffix=' | '.$seo['title'];
+    $captionTitle=match($theme){
+        'botanical-drawing'=>'Botanical Drawing Ideas',
+        'botanical-monochrome'=>'Black & White Botanical Illustration',
+        default=>$seo['title'],
+    };
+    $titleSuffix=' | '.$captionTitle;
     $keywordList=array_values(array_unique(array_map('trim',explode(', ',$seo['keyword'].', '.$subject.', '.$style['keywords'].', wall art, art inspiration'))));
     $record=[
         'image'=>site_url($path), 'media'=>site_url($path),
@@ -240,7 +284,7 @@ function pinterest_ai_save_mockup(array $settings,string $source,array $upload):
             'id'=>$id,'pair_id'=>$source,'variant'=>'mockup','subject'=>$subject,'theme'=>$art['theme'],'focus'=>$focus,
             'image'=>site_url('/uploads/blog/'.$filename),'media'=>site_url('/uploads/blog/'.$filename),
             'title'=>mb_substr($subject,0,100-mb_strlen($suffix)).$suffix,
-            'board'=>'Living Room Wall Art',
+            'board'=>pinterest_ai_mockup_board($art['theme']),
             'description'=>'Style your living room with framed art featuring '.$subject.'. Explore warm, inviting wall art and decorating ideas at Sophia Art House.',
             'link'=>pinterest_ai_link($art['link']),
             'keywords'=>implode(', ',array_unique([$seo['keyword'],$subject,$style['keywords'],'wall art prints','framed wall art','living room decor'])),

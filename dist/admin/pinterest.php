@@ -93,7 +93,7 @@ try {
         <a class="active" href="/admin/pinterest.php">Pinterest</a>
     </nav>
     <div class="pin-heading">
-        <div><h1>Pinterest planner</h1><p>Prepare seven original pins per day. Import a scheduled CSV into Pinterest Business.</p></div>
+        <div><h1>Pinterest planner</h1><p>Prepare up to seven Pins per day. Each Pin gets a relevant board and scheduled date in your Pinterest CSV.</p></div>
         <a class="sa-button secondary" href="https://help.pinterest.com/en/business/article/bulk-upload-video-pins" target="_blank" rel="noopener noreferrer">Import instructions</a>
     </div>
     <div class="sa-grid pin-stats">
@@ -117,12 +117,13 @@ try {
             <h2>AI artwork generator</h2>
             <span id="pin-ai-usage" class="pin-note"><?= $ai ? e($remaining.' / '.$ai['limit'].' generation attempts remaining today') : 'API not configured' ?></span>
         </div>
-        <p>Create up to seven original vertical artworks at a time. Add the artwork, a living-room mockup, or both. Mockups reuse the same artwork without another paid image request.</p>
+        <p>Create up to seven original vertical artworks at a time. Auto selects a relevant category for each subject. Add the artwork, a living-room mockup, or both. Mockups reuse the same artwork without another paid image request.</p>
         <?php if (!$ai): ?>
         <div class="sa-message">To activate generation, run <code>sudo php8.3 bin/configure-pinterest-ai.php</code> on the server with your OpenAI API key, then reload this page.</div>
         <?php endif; ?>
         <div class="pin-form">
-            <label class="sa-field">Art theme<select id="pin-ai-theme">
+            <label class="sa-field">Art theme / board<select id="pin-ai-theme">
+                <option value="auto" selected>Auto — mix themes and choose the best board</option>
                 <?php foreach (pinterest_ai_themes() as $value=>$theme): ?>
                 <option value="<?=e($value)?>"><?=e($theme['board'])?></option>
                 <?php endforeach; ?>
@@ -135,13 +136,19 @@ try {
                 <?php endforeach; ?>
             </select></label>
             <label class="sa-field pin-wide">Destination URL<input id="pin-ai-link" type="url" value="<?=e(site_url('/'))?>"></label>
-            <label class="sa-field pin-wide">Subjects (one per line, up to seven)<textarea id="pin-ai-subjects" rows="7" placeholder="Wild roses and fern leaves&#10;A sprig of lavender on ivory paper"></textarea></label>
+            <div class="sa-field pin-wide">
+                <div class="pin-section-title" style="margin-bottom:8px">
+                    <label for="pin-ai-subjects">Subjects (one per line, up to seven)</label>
+                    <button type="button" id="pin-ai-suggest" class="sa-button secondary">Generate 7 subjects</button>
+                </div>
+                <textarea id="pin-ai-subjects" rows="7" placeholder="Click Generate 7 subjects for fresh ideas, or write your own."></textarea>
+                <span class="pin-note" id="pin-ai-batch-summary" aria-live="polite">Generate subjects or enter one idea per line.</span>
+            </div>
         </div>
         <div class="sa-actions" style="margin-top:16px">
-            <button type="button" id="pin-ai-suggest" class="sa-button secondary">Suggest seven subjects</button>
             <button type="button" id="pin-ai-generate" class="sa-button" <?= !$ai || !$remaining ? 'disabled' : '' ?>>Generate and add to batch</button>
         </div>
-        <p class="pin-note">Each artwork uses one paid OpenAI request. The mockup is free and uses a living-room template. Room-related search terms are used only for relevant Pins. Paired Pins are scheduled on different days. Nothing is generated until you confirm. Failed or timed-out requests count toward the daily safety limit; review the image library before retrying.</p>
+        <p class="pin-note">Each artwork uses one paid OpenAI request. The mockup is free and uses a living-room template. Room-related search terms are used only for relevant Pins. Paired Pins are scheduled on different days. Generating subjects is free; images are generated only when you confirm. The draft does not publish automatically. Failed or timed-out requests count toward the daily safety limit; review the image library before retrying.</p>
         <p id="pin-ai-status" class="pin-status" role="status" aria-live="polite"></p>
     </section>
     <section class="sa-card">
@@ -168,7 +175,7 @@ try {
     </section>
     <script type="application/json" id="pin-config"><?=json_encode($config, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR)?></script>
     <script src="/admin/pinterest-mockup-template.js?v=1" defer></script>
-    <script src="/admin/pinterest.js?v=4" defer></script>
+    <script src="/admin/pinterest.js?v=6" defer></script>
     <?php
     page_end();
 } catch (Throwable $ex) {

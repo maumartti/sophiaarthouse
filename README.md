@@ -175,3 +175,29 @@ The pair schedule keeps both variants on separate days, with at most seven Pins 
 day and 196 Pins per 28-day CSV. Existing API settings and database tables are unchanged.
 Review all Pins, follow Pinterest's applicable labeling requirements, and import the
 CSV manually in Pinterest Business. No publishing happens merely by creating images.
+
+### Subject suggestions, automatic boards, permissions and analytics
+
+Select Auto to mix suitable artwork themes and classify each subject into a relevant
+Pinterest board, or set a single theme manually. Generate 7 subjects fills the text
+box locally and consumes no API credit. The artwork button shows the exact request
+and Pin count before confirmation. Botanical drawing and black-and-white botanical
+illustration are separate themes. Room mockups use related decoration boards.
+Only target keywords that describe the image; unrelated wedding, tattoo, or fashion
+keywords are not added. The generated CSV includes the board and scheduled UTC date.
+
+To repair storage permissions without changing your API key or daily limit:
+
+```sh
+cd /var/www/sophiaarthouse
+sudo php8.3 bin/configure-pinterest-ai.php --repair-storage
+```
+
+The public image folder and private gallery are validated before billable requests.
+The planner still requires manual CSV import in Pinterest Business. Start with a
+single Medium test artwork and review actual OpenAI usage before generating batches.
+
+Google Tag Manager container GTM-T52Z7N5G is included once in the head of public
+static pages and dynamic journal articles. Configure and publish a GA4 tag inside
+the container, then verify with Tag Assistant and Analytics real-time reports.
+Private authenticated pages do not get analytics tracking by default.

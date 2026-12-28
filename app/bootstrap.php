@@ -31,6 +31,11 @@ function q(string $sql, array $args=[]): PDOStatement {
 function e(mixed $v): string { return htmlspecialchars((string)$v, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }
 function locale(mixed $v): string { return is_string($v) && isset(SOPHIA_LANGS[$v]) ? $v : 'en'; }
 function lang_prefix(string $lang): string { return $lang==='en'?'':'/'.$lang; }
+// Public page templates only; do not track authenticated admin/account pages.
+function analytics_head(): string {
+    $tag=__DIR__.'/analytics-head.html';
+    return is_readable($tag)?(string)file_get_contents($tag):'';
+}
 function site_url(string $path=''): string { return rtrim((string)config()['base_url'],'/').$path; }
 function journal_url(string $lang='en'): string { return lang_prefix($lang).'/journal/'; }
 function post_url(array $post): string { return journal_url($post['locale']).'post/'.rawurlencode($post['slug']).'/'; }

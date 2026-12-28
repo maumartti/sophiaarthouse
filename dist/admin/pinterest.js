@@ -99,8 +99,80 @@
     function makeCsv(rows, start, base, today) {
         return [HEADERS, ...prepare(rows,start,base,today,true)].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
     }
+    const suggestions = {
+        botanical:['Wild roses and fern leaves','Lavender stems in bloom','Delicate lily of the valley','A branch of olive leaves','Blue cornflower specimens','Wild chamomile flowers','Eucalyptus and seed pods','Soft pink peony blossoms','A climbing jasmine vine','A maidenhair fern study','White anemones and leaves','An artichoke with intricate foliage','Orange nasturtium blooms','A red poppy against ivory paper','Dried grasses and seed heads','A magnolia branch in spring'],
+        'botanical-drawing':['A graphite study of fern fronds','A pencil sketch of wild roses','A botanical drawing of oak leaves','A delicate magnolia pencil drawing','A graphite study of eucalyptus leaves','A botanical sketch of poppy stems','A pencil drawing of climbing ivy','A botanical pencil study of lavender','A delicate graphite lily study','A botanical sketch of rosemary','An orchid pencil illustration','A delicate drawing of olive leaves','A tulip botanical sketch','A wildflower graphite study','A botanical drawing of seed pods','A pencil drawing of a monstera leaf'],
+        'botanical-monochrome':['Black and white botanical illustration of ferns','Monochrome wildflower engraving','Black and white study of olive leaves','Monochrome magnolia botanical illustration','Black and white poppy stems','Black and white botanical drawing of orchids','Monochrome rose and thorn illustration','Black and white fern and seed pod art','Monochrome botanical study of ivy','Black and white eucalyptus study','Monochrome lily illustration','Black and white dandelion seed heads','Monochrome botanical print of maple leaves','Black and white botanical study of rosemary','Monochrome tulip engraving','Black and white botanical art of young olive branches'],
+        floral:['Pink and cream garden roses','Blue hydrangeas in a simple vase','Wildflowers in a meadow at dawn','White tulips with soft green leaves','Cottage garden sweet peas','Coral dahlias and delicate foliage','A loose bouquet of lavender','Lemon-yellow ranunculus','Delicate white cosmos blossoms','A meadow of tiny daisies','Dusky pink magnolias','Violet irises and soft shadows','A wreath of white flowers','Blush carnations and green stems'],
+        landscape:['Rolling hills in gentle morning mist','A quiet coastal village at sunrise','A meadow with a winding path','A peaceful lake beneath mountains','Golden grasses by a river','A quiet forest with soft light','A Tuscan-inspired countryside','A small sailboat on a calm bay','A moonlit field of wildflowers','A rustic hillside orchard','A misty valley at first light','A flowering tree beside a stream','A sandy coastal trail','A peaceful winter mountain scene'],
+        storybook:['A woodland tea cottage with lanterns','A tiny house surrounded by wildflowers','A sleepy fox under a leafy tree','A woodland bookshop on a rainy day','A fairy-tale garden gate','A cozy window with potted herbs','A rabbit carrying a little basket','A quiet mushroom village at dusk','An autumn forest reading nook','A winding stone path to a cottage','A little bakery beside a meadow','A squirrel gathering acorns','A moonlit bridge over a stream','An enchanting cottage kitchen'],
+        'still-life':['Pears in an antique ceramic bowl','Lemons on a linen tablecloth','A vase of herbs and old books','A teacup and rose petals','A rustic pitcher with olive branches','Oranges in a woven basket','A candle and dried flowers','Pomegranates on a wooden table','Apples beside a small ceramic jug','Figs and leaves on ivory linen','A simple vase with tulips','A cluster of plums and branches','An arrangement of shells','Apricots and a pale blue bowl'],
+        abstract:['Warm terracotta organic shapes','Layers of soft olive and cream','Muted blue forms and fine lines','Sculptural charcoal shapes','Golden ochre and sand geometry','Ocean-inspired flowing forms','Soft pink and taupe brush marks','Balanced circles in warm neutrals','Organic arches in earthy tones','A gentle study of light and shadow','Muted coral lines and shapes','Sage green geometric rhythm','An airy abstract landscape','Quiet cream and blue layered forms'],
+        illustration:['An antique compass on a softly textured background','A graceful vintage bicycle with a basket','A quiet street with colorful rooftops','A delicate collection of seashells','An elegant antique teapot','An old book with flowering branches','A small boat in a quiet harbor','An antique typewriter beside a window','A whimsical collection of postage stamps','A classic lantern with delicate ornament','A collection of vintage musical instruments','A ceramic jug with a decorative motif','A quiet doorway framed by vines','An antique clock with ornamental details'],
+        nature:['A small robin on a leafy branch','A delicate butterfly with wildflowers','A pair of swallows in flight','A woodland deer among ferns','An owl resting above a meadow','A hummingbird near a blossom','An elegant crane beside water','A fox in a field of grasses','A squirrel on an oak branch','A songbird in a garden','A rabbit under clover leaves','A dragonfly in a quiet meadow','A graceful heron by reeds','A bluebird on a spring branch','An illustrated collection of woodland birds','A hare beneath a flowering tree'],
+        minimalist:['A simple olive branch','A quiet mountain silhouette','Delicate wildflower line drawing','One ceramic vase silhouette','A bird in flight as a fine line','A single stem and leaf','A peaceful hillside outline','Abstract arch and circle','A tiny sailing boat silhouette','A graceful fern frond drawing','Minimal meadow grasses','A simple crescent moon','Thin lines suggesting ocean waves','An elegant magnolia outline']
+    };
+    const subjectDetails = [
+        'an airy composition','a muted earthy palette','subtle antique paper texture',
+        'delicate fine-line details','soft tonal transitions','warm cream accents',
+        'balanced asymmetry','gentle natural light','quiet neutral tones','rich subtle textures',
+        'sage green accents','dusty rose accents','soft blue accents','ochre accents',
+        'a refined vintage mood','an elegant central composition','a quiet romantic mood',
+        'soft layered tones','an understated decorative style','a graceful flowing composition',
+        'a carefully balanced arrangement','warm sepia accents','natural organic details',
+        'a sophisticated muted palette'
+    ];
+    function generateSubjects(theme, used=[], previous=[], random=Math.random) {
+        if(theme==='auto'){
+            const prefixes={botanical:'Vintage botanical print: ','botanical-drawing':'Botanical pencil drawing: ','botanical-monochrome':'Black and white botanical illustration: ',floral:'Floral watercolor: ',landscape:'Landscape: ',storybook:'Storybook art: ','still-life':'Still life: ',abstract:'Abstract art: ',nature:'Wildlife illustration: ',minimalist:'Minimalist art: '};
+            const categories=Object.keys(prefixes);
+            for(let i=categories.length-1;i>0;i--){
+                const j=Math.floor(random()*(i+1));
+                [categories[i],categories[j]]=[categories[j],categories[i]];
+            }
+            const result=[];
+            for(const category of categories){
+                const prefix=prefixes[category];
+                const strip=value=>String(value).startsWith(prefix)?String(value).slice(prefix.length):String(value);
+                const next=generateSubjects(category,used.map(strip),previous.map(strip),random).find(value=>[...prefix+value].length<=110);
+                if(next)result.push(prefix+next);
+                if(result.length===7)return result;
+            }
+            return result;
+        }
+        const ideas=suggestions[theme]||[];
+        const normalize=value=>String(value||'').trim().toLowerCase();
+        const blocked=new Set([...used,...previous].map(normalize));
+        const shuffle=list=>{
+            for(let i=list.length-1;i>0;i--){
+                const j=Math.floor(random()*(i+1));
+                [list[i],list[j]]=[list[j],list[i]];
+            }
+            return list;
+        };
+        const result=[], chosenBases=new Set();
+        // Prefer completely new subjects. Then offer fresh compositions of
+        // previously used motifs, with no duplicate motifs within a batch.
+        for(const base of shuffle([...ideas])){
+            if(!blocked.has(normalize(base))){
+                result.push(base);chosenBases.add(base);
+                if(result.length===7)return result;
+            }
+        }
+        for(const base of shuffle([...ideas])){
+            if(chosenBases.has(base))continue;
+            const options=shuffle([...subjectDetails]).map(detail=>base+' — '+detail);
+            const fresh=options.find(value=>!blocked.has(normalize(value))&&[...value].length<=110);
+            if(fresh){result.push(fresh);chosenBases.add(base);}
+            if(result.length===7)break;
+        }
+        return result;
+    }
+    function subjectLines(value) {
+        return String(value||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    }
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { HEADERS, DAILY, MAX, parseDay, slot, ownUrl, schedulePlan, prepare, makeCsv };
+        module.exports = { HEADERS, DAILY, MAX, parseDay, slot, ownUrl, schedulePlan, prepare, makeCsv, generateSubjects, subjectLines };
         return;
     }
 
@@ -307,39 +379,39 @@
         cfg.items.unshift(data.row);
         return data.row;
     }
-    const suggestions = {
-        botanical:['Wild roses and fern leaves','Lavender stems in bloom','Delicate lily of the valley','A branch of olive leaves','Blue cornflower specimens','Wild chamomile flowers','Eucalyptus and seed pods','Soft pink peony blossoms','A climbing jasmine vine','A maidenhair fern study','White anemones and leaves','An artichoke with intricate foliage','Orange nasturtium blooms','A red poppy against ivory paper','Dried grasses and seed heads','A magnolia branch in spring'],
-        floral:['Pink and cream garden roses','Blue hydrangeas in a simple vase','Wildflowers in a meadow at dawn','White tulips with soft green leaves','Cottage garden sweet peas','Coral dahlias and delicate foliage','A loose bouquet of lavender','Lemon-yellow ranunculus','Delicate white cosmos blossoms','A meadow of tiny daisies','Dusky pink magnolias','Violet irises and soft shadows','A wreath of white flowers','Blush carnations and green stems'],
-        landscape:['Rolling hills in gentle morning mist','A quiet coastal village at sunrise','A meadow with a winding path','A peaceful lake beneath mountains','Golden grasses by a river','A quiet forest with soft light','A Tuscan-inspired countryside','A small sailboat on a calm bay','A moonlit field of wildflowers','A rustic hillside orchard','A misty valley at first light','A flowering tree beside a stream','A sandy coastal trail','A peaceful winter mountain scene'],
-        storybook:['A woodland tea cottage with lanterns','A tiny house surrounded by wildflowers','A sleepy fox under a leafy tree','A woodland bookshop on a rainy day','A fairy-tale garden gate','A cozy window with potted herbs','A rabbit carrying a little basket','A quiet mushroom village at dusk','An autumn forest reading nook','A winding stone path to a cottage','A little bakery beside a meadow','A squirrel gathering acorns','A moonlit bridge over a stream','An enchanting cottage kitchen'],
-        'still-life':['Pears in an antique ceramic bowl','Lemons on a linen tablecloth','A vase of herbs and old books','A teacup and rose petals','A rustic pitcher with olive branches','Oranges in a woven basket','A candle and dried flowers','Pomegranates on a wooden table','Apples beside a small ceramic jug','Figs and leaves on ivory linen','A simple vase with tulips','A cluster of plums and branches','An arrangement of shells','Apricots and a pale blue bowl'],
-        abstract:['Warm terracotta organic shapes','Layers of soft olive and cream','Muted blue forms and fine lines','Sculptural charcoal shapes','Golden ochre and sand geometry','Ocean-inspired flowing forms','Soft pink and taupe brush marks','Balanced circles in warm neutrals','Organic arches in earthy tones','A gentle study of light and shadow','Muted coral lines and shapes','Sage green geometric rhythm','An airy abstract landscape','Quiet cream and blue layered forms'],
-        minimalist:['A simple olive branch','A quiet mountain silhouette','Delicate wildflower line drawing','One ceramic vase silhouette','A bird in flight as a fine line','A single stem and leaf','A peaceful hillside outline','Abstract arch and circle','A tiny sailing boat silhouette','A graceful fern frond drawing','Minimal meadow grasses','A simple crescent moon','Thin lines suggesting ocean waves','An elegant magnolia outline']
-    };
     function aiStatus(message,error=false) {
         $('pin-ai-status').textContent=message;
         $('pin-ai-status').classList.toggle('error',error);
     }
     function updateAI() {
         $('pin-ai-usage').textContent=ai.enabled ? ai.remaining+' / '+ai.limit+' generation attempts remaining today' : 'API not configured';
-        $('pin-ai-generate').disabled=busy || !ai.enabled || ai.remaining<1 || rows.length>=MAX;
+        const count=subjectLines($('pin-ai-subjects').value).length;
+        const pins=count*($('pin-ai-mode').value==='both'?2:1);
+        const generate=$('pin-ai-generate');
+        generate.textContent=count>=1&&count<=7?'Generate '+count+(count===1?' artwork':' artworks')+' · '+pins+(pins===1?' Pin':' Pins'):'Generate and add to batch';
+        const valid=count>=1&&count<=7;
+        let summary=count===0?'Generate subjects or enter one idea per line.':count+' artwork'+(count===1?'':'s')+' · '+count+' paid image request'+(count===1?'':'s')+' · '+pins+' Pin'+(pins===1?'':'s');
+        if(count>7)summary='Enter at most seven subjects.';
+        else if(count>ai.remaining&&ai.enabled)summary+=' · Only '+ai.remaining+' requests remaining today.';
+        else if(rows.length+pins>MAX)summary+=' · Not enough room in the current batch.';
+        $('pin-ai-batch-summary').textContent=summary;
+        generate.disabled=busy || !ai.enabled || !valid || count>ai.remaining || rows.length+pins>MAX;
     }
+    $('pin-ai-subjects').addEventListener('input',updateAI);
+    $('pin-ai-mode').addEventListener('change',updateAI);
     $('pin-ai-suggest').addEventListener('click',()=>{
         if(busy)return;
-        const list=[...(suggestions[$('pin-ai-theme').value]||[])];
-        const used=[...cfg.items,...rows].map(r=>String(r.title||'').toLowerCase());
-        const fresh=list.filter(subject=>!used.some(title=>title.startsWith(subject.toLowerCase())));
-        if (!fresh.length) return aiStatus('All preset ideas have been used. Write new subjects to continue.',true);
-        for(let i=fresh.length-1;i>0;i--) {
-            const j=Math.floor(Math.random()*(i+1));
-            [fresh[i],fresh[j]]=[fresh[j],fresh[i]];
-        }
-        $('pin-ai-subjects').value=fresh.slice(0,7).join('\n');
-        aiStatus('Ideas ready. Edit the subjects before generating.');
+        const used=[...cfg.items,...rows].map(r=>String(r.subject||r.title||'').split(' | ')[0]);
+        const previous=subjectLines($('pin-ai-subjects').value);
+        const fresh=generateSubjects($('pin-ai-theme').value,used,previous);
+        if(!fresh.length)return aiStatus('All ideas in this theme have been used. Write new subjects or choose another theme.',true);
+        $('pin-ai-subjects').value=fresh.join('\n');
+        updateAI();
+        aiStatus(fresh.length+' new ideas ready. No API requests used. Edit or generate the artworks when ready.');
     });
     $('pin-ai-generate').addEventListener('click',async()=>{
         if(busy||!ai.enabled)return;
-        const subjects=$('pin-ai-subjects').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+        const subjects=subjectLines($('pin-ai-subjects').value);
         const theme=$('pin-ai-theme').value, quality=$('pin-ai-quality').value, focus=$('pin-ai-focus').value, mode=$('pin-ai-mode').value;
         const link=$('pin-ai-link').value.trim();
         if(!subjects.length||subjects.length>7) return aiStatus('Enter 1–7 subjects, one per line.',true);
@@ -383,7 +455,7 @@
             aiStatus(count+' artworks created; '+pinCount+' Pins added to the draft. Review the images and text before exporting.');
         } catch(err) {
             $('pin-ai-subjects').value=subjects.slice(count).join('\n');
-            aiStatus(count+' artworks saved before an error: '+err.message+' Use Create / add mockup on a saved artwork to finish it without paying again.',true);
+            aiStatus(count+' artworks saved before an error: '+err.message+(count>0?' Use Create / add mockup on a saved artwork to finish it without paying again.':''),true);
         } finally {setBusy(false);}
     });
 

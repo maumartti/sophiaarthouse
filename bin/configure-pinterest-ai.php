@@ -2,11 +2,28 @@
 declare(strict_types=1);
 // Run interactively as root. The API key is never passed in shell arguments.
 if (PHP_SAPI!=='cli') exit(1);
+require_once dirname(__DIR__).'/app/bootstrap.php';
 $dir='/var/lib/sophiaarthouse/pinterest-ai';
 $path='/etc/sophiaarthouse/pinterest-ai.php';
+function repair_pinterest_storage(string $private): void {
+    $public=config()['public_upload_dir']??'';
+    $expected=dirname(__DIR__).'/dist/uploads/blog';
+    if ($public!==$expected) throw new RuntimeException('Configured public_upload_dir differs from '.$expected.'. Check /etc/sophiaarthouse/config.php before changing permissions.');
+    foreach ([$private=>0750,$public=>0755] as $folder=>$mode) {
+        if (is_link($folder) || is_link(dirname($folder))) throw new RuntimeException('Refusing to change a symlink: '.$folder);
+        if (!is_dir($folder) && !mkdir($folder,$mode,true)) throw new RuntimeException('Cannot create '.$folder);
+        if (!chown($folder,'www-data') || !chgrp($folder,'www-data') || !chmod($folder,$mode)) throw new RuntimeException('Cannot configure '.$folder);
+        fwrite(STDOUT,"Storage ready: ".$folder.PHP_EOL);
+    }
+}
 $tmp=null;
 try {
     if (!is_dir(dirname($path)) || !is_writable(dirname($path))) throw new RuntimeException('Run with sudo after installing the Sophia backend.');
+    repair_pinterest_storage($dir);
+    if (($argv[1]??'')==='--repair-storage') {
+        fwrite(STDOUT,"Permissions repaired. Existing API key and daily limit unchanged.".PHP_EOL);
+        exit(0);
+    }
     if (is_file($path)) {
         fwrite(STDOUT,"Replace the existing Pinterest AI configuration? [y/N]: ");
         if (strtolower(trim((string)fgets(STDIN)))!=='y') exit(0);
@@ -21,8 +38,6 @@ try {
     if ($input!=='' && !preg_match('/^[0-9]{1,3}$/D',$input)) throw new RuntimeException('Enter a number from 1 to 196.');
     $limit=$input===''?7:(int)$input;
     if ($limit<1||$limit>196) throw new RuntimeException('Daily limit must be between 1 and 196.');
-    if (!is_dir($dir) && !mkdir($dir,0750,true)) throw new RuntimeException('Cannot create private image metadata directory.');
-    if (!chown($dir,'www-data')||!chgrp($dir,'www-data')||!chmod($dir,0750)) throw new RuntimeException('Cannot configure private directory permissions.');
     umask(0077);
     $tmp=tempnam(dirname($path),'.pinterest-ai-');
     if ($tmp===false) throw new RuntimeException('Cannot create private configuration.');
