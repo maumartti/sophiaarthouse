@@ -74,7 +74,6 @@ function pinterest_ai_settings(): ?array {
     if (strlen($key)>512 || preg_match('/[\x00-\x20\x7f]/', $key)) return null;
     return [
         'key'=>$key,
-        'limit'=>max(1,min(196,(int)($c['daily_limit'] ?? 7))),
         'dir'=>'/var/lib/sophiaarthouse/pinterest-ai',
     ];
 }
@@ -92,23 +91,11 @@ function pinterest_ai_used(): int {
     return (int)q('SELECT hits FROM rate_limits WHERE bucket=?',[pinterest_ai_day()['bucket']])->fetchColumn();
 }
 
-// Reserve a billable attempt atomically, across all admin sessions. Failed or
-// timed-out requests count too: the provider may already have incurred a cost.
-function pinterest_ai_reserve(int $limit): int {
+// Record every attempted billable request atomically, without a daily cap.
+// Failed or timed-out requests count too: the provider may have billed them.
+function pinterest_ai_record_attempt(): void {
     $day=pinterest_ai_day();
-    $pdo=db();
-    $pdo->beginTransaction();
-    try {
-        q('INSERT INTO rate_limits (bucket,hits,expires_at) VALUES (?,0,?) ON DUPLICATE KEY UPDATE bucket=bucket',[$day['bucket'],$day['expires']]);
-        $hits=(int)q('SELECT hits FROM rate_limits WHERE bucket=? FOR UPDATE',[$day['bucket']])->fetchColumn();
-        if ($hits >= $limit) throw new DomainException('Daily AI generation limit reached. Try tomorrow or intentionally raise the private configuration limit.');
-        q('UPDATE rate_limits SET hits=hits+1 WHERE bucket=?',[$day['bucket']]);
-        $pdo->commit();
-        return $limit-$hits-1;
-    } catch (Throwable $ex) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        throw $ex;
-    }
+    q('INSERT INTO rate_limits (bucket,hits,expires_at) VALUES (?,1,?) ON DUPLICATE KEY UPDATE hits=hits+1',[$day['bucket'],$day['expires']]);
 }
 
 function pinterest_ai_link(string $link): string {
@@ -209,7 +196,7 @@ function pinterest_ai_generate(array $settings,string $theme,string $subject,str
         throw new DomainException('Public image upload directory is not writable. Run sudo php8.3 bin/configure-pinterest-ai.php --repair-storage.');
     if (!function_exists('curl_init')) throw new DomainException('Install the PHP cURL extension.');
     if (function_exists('set_time_limit')) @set_time_limit(150);
-    $remaining=pinterest_ai_reserve($settings['limit']);
+    pinterest_ai_record_attempt();
     // Never retry automatically; a lost response may still have incurred a charge.
     $bytes=pinterest_ai_request($settings,$payload);
     $id=bin2hex(random_bytes(16));
@@ -244,7 +231,7 @@ function pinterest_ai_generate(array $settings,string $theme,string $subject,str
         @unlink($public.'/'.$filename);
         throw $ex;
     }
-    return ['row'=>$record,'remaining'=>$remaining];
+    return ['row'=>$record];
 }
 
 // A mockup is a local composition of the original artwork and a room photo.
