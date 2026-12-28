@@ -16,7 +16,7 @@ rejects(fn()=>pinterest_ai_payload('botanical','x','medium'));
 rejects(fn()=>pinterest_ai_payload('botanical','A lavender sprig','invalid'));
 rejects(fn()=>pinterest_ai_payload('botanical','A lavender sprig','medium','3d-warehouse'));
 $room=pinterest_ai_payload('botanical','Lavender sprigs','medium','living-room');
-check(str_contains($room['prompt'],'living room wall'),'Living-room focus should render the relevant interior');
+check(str_contains($room['prompt'],'standalone artwork'),'The original must remain standalone for mockup compositing');
 check(pinterest_ai_focuses()['prints']['keyword']==='wall art prints','Search focus missing');
 rejects(fn()=>pinterest_ai_decode([]));
 rejects(fn()=>pinterest_ai_decode(['data'=>[['b64_json'=>base64_encode('not an image')]]]));
