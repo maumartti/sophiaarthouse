@@ -16,6 +16,20 @@ function pinterest_ai_themes(): array {
     ];
 }
 
+// Search terms supplied by the site owner. Volumes are directional estimates,
+// not verified live metrics. Only target terms relevant to the artwork.
+function pinterest_ai_focuses(): array {
+    return [
+        'wall-art'=>['keyword'=>'wall art','volume'=>'1.3M','title'=>'Wall Art Inspiration','direction'=>'Make the original artwork itself the full composition.','detail'=>'wall art inspiration for your home'],
+        'prints'=>['keyword'=>'wall art prints','volume'=>'109K','title'=>'Wall Art Prints','direction'=>'Show a standalone print-style artwork with no mockup, frame or surrounding room.','detail'=>'ideas for decorative wall art prints'],
+        'living-room'=>['keyword'=>'wall art living room','volume'=>'98K','title'=>'Living Room Wall Art','direction'=>'Create an original interior inspiration scene: the artwork is prominently displayed in a frame on a tasteful living room wall, large enough to be the visual focal point.','detail'=>'living room wall art inspiration'],
+        'painting'=>['keyword'=>'wall art painting','volume'=>'41K','title'=>'Wall Art Painting Ideas','direction'=>'Show the original painterly artwork itself with expressive brushwork and fine-art textures.','detail'=>'painting and wall art inspiration'],
+        'above-bed'=>['keyword'=>'wall art above bed','volume'=>'7.4K','title'=>'Wall Art Above the Bed','direction'=>'Create a warm bedroom interior inspiration scene with the artwork mounted above the bed as the focal point.','detail'=>'bedroom wall art ideas for above the bed'],
+        'funky'=>['keyword'=>'wall art funky','volume'=>'4.1K','title'=>'Funky Wall Art Ideas','direction'=>'Give the original art a playful, expressive, unexpected colour palette and stylish visual rhythm. Show the art itself, without a room mockup.','detail'=>'funky and playful wall art inspiration'],
+        'living-room-decor'=>['keyword'=>'wall art living room decor ideas','volume'=>'3.1K','title'=>'Living Room Decor Ideas','direction'=>'Create a vertical editorial interior scene with the original framed wall artwork as the centrepiece of a carefully styled living room.','detail'=>'living room decor ideas with wall art'],
+    ];
+}
+
 function pinterest_ai_settings(): ?array {
     $path = '/etc/sophiaarthouse/pinterest-ai.php';
     if (!is_file($path) || !is_readable($path)) return null;
@@ -79,8 +93,10 @@ function pinterest_ai_link(string $link): string {
 
 // Separate request construction and image validation make it possible to test
 // without sending a billable API request.
-function pinterest_ai_payload(string $theme, string $subject, string $quality): array {
+function pinterest_ai_payload(string $theme, string $subject, string $quality, string $focus='prints'): array {
     $themes=pinterest_ai_themes();
+    $focuses=pinterest_ai_focuses();
+    if (!isset($focuses[$focus])) throw new DomainException('Choose a relevant search focus.');
     if (!isset($themes[$theme])) throw new DomainException('Choose an art theme.');
     $subject=trim($subject);
     if (mb_strlen($subject)<3 || mb_strlen($subject)>110 || preg_match('/[\x00-\x1f\x7f]/',$subject)
@@ -88,7 +104,7 @@ function pinterest_ai_payload(string $theme, string $subject, string $quality): 
     if (!in_array($quality,['low','medium','high'],true)) throw new DomainException('Invalid image quality.');
     return [
         'model'=>PINTEREST_AI_MODEL,
-        'prompt'=>'Create a new original illustration for Sophia Art House. Subject: '.$subject.'. Art direction: '.$themes[$theme]['style'].'. Vertical 2:3 composition, beautiful fine-art details, strong composition and a visually compelling focal point, designed for art and home-decor inspiration. No text, signatures, logos, branding, watermarks, borders or existing copyrighted characters. Do not copy existing artworks; create an independent original composition.',
+        'prompt'=>'Create a new original illustration for Sophia Art House. Subject of the artwork: '.$subject.'. Art direction: '.$themes[$theme]['style'].'. Presentation: '.$focuses[$focus]['direction'].' Vertical 2:3 composition, fine-art details, strong composition and a visually compelling focal point for art and home-decor inspiration. No text, signatures, logos, branding, watermarks or existing copyrighted characters. Do not copy existing artworks; create an independent original composition.',
         'n'=>1, 'size'=>'1024x1536', 'quality'=>$quality,
         'output_format'=>'jpeg','output_compression'=>88,
     ];
@@ -143,8 +159,8 @@ function pinterest_ai_atomic_write(string $dir,string $name,string $contents,int
     } finally { if (is_file($tmp)) @unlink($tmp); }
 }
 
-function pinterest_ai_generate(array $settings,string $theme,string $subject,string $quality,string $link): array {
-    $payload=pinterest_ai_payload($theme,$subject,$quality);
+function pinterest_ai_generate(array $settings,string $theme,string $subject,string $quality,string $link,string $focus='prints'): array {
+    $payload=pinterest_ai_payload($theme,$subject,$quality,$focus);
     $link=pinterest_ai_link($link);
     $public=config()['public_upload_dir'];
     $private=$settings['dir'];
@@ -161,12 +177,17 @@ function pinterest_ai_generate(array $settings,string $theme,string $subject,str
     $path='/uploads/blog/'.$filename;
     $style=pinterest_ai_themes()[$theme];
     $subject=trim($subject);
+    $seo=pinterest_ai_focuses()[$focus];
+    // Preserve the search focus even for long subjects. Use a natural title,
+    // the exact relevant keyword in the keyword list, and no offer claims.
+    $titleSuffix=' | '.$seo['title'];
+    $keywordList=array_values(array_unique(array_map('trim',explode(', ',$seo['keyword'].', '.$subject.', '.$style['keywords'].', wall art, art inspiration'))));
     $record=[
         'image'=>site_url($path), 'media'=>site_url($path),
-        'title'=>mb_substr($subject.' | '.$style['board'],0,100),
+        'title'=>mb_substr($subject,0,100-mb_strlen($titleSuffix)).$titleSuffix,
         'board'=>$style['board'],
-        'description'=>'Original AI-assisted art inspiration: '.$subject.'. Explore more visual ideas and art collections from Sophia Art House.',
-        'link'=>$link,'keywords'=>$subject.', '.$style['keywords'].', art inspiration',
+        'description'=>'Explore '.$seo['detail'].' featuring '.$subject.'. Original AI-assisted visual inspiration from Sophia Art House.',
+        'link'=>$link,'keywords'=>implode(', ',$keywordList),
         'kind'=>'AI artwork','created_at'=>gmdate('c'),
     ];
     pinterest_ai_atomic_write($public,$filename,$bytes,0644);
