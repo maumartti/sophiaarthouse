@@ -1,9 +1,11 @@
 <?php
 declare(strict_types=1);
 require dirname(__DIR__, 2).'/app/blog.php';
+require dirname(__DIR__, 2).'/app/pinterest-ai.php';
 
 try {
     $user = require_admin();
+    $ai = pinterest_ai_settings();
 
     // This endpoint accepts an actual image only; authentication and CSRF are
     // required, and the existing validated, non-executable upload folder is used.
@@ -11,15 +13,29 @@ try {
         verify_csrf();
         header('Content-Type: application/json; charset=utf-8');
         try {
-            if (($_POST['action'] ?? '') !== 'upload_image') throw new DomainException('Invalid action.');
-            $path = store_cover($_FILES['image'] ?? []);
-            if (!$path || !preg_match('~^/uploads/blog/[a-f0-9]{32}\.(?:jpg|png)$~D', $path)) {
-                throw new DomainException('Upload a JPEG or PNG image.');
-            }
-            echo json_encode(['url' => site_url($path)], JSON_THROW_ON_ERROR);
+            $action = $_POST['action'] ?? '';
+            if ($action === 'generate_image') {
+                if (!$ai) throw new DomainException('Configure the OpenAI API key on the server first.');
+                foreach (['theme','subject','quality','link'] as $field) {
+                    if (!is_string($_POST[$field] ?? null)) throw new DomainException('Invalid generation parameters.');
+                }
+                // Release the session lock during the slow API call; the SQL
+                // quota reservation still prevents concurrent overspending.
+                session_write_close();
+                ignore_user_abort(true);
+                echo json_encode(pinterest_ai_generate($ai,$_POST['theme'],$_POST['subject'],$_POST['quality'],$_POST['link']),JSON_THROW_ON_ERROR);
+            } elseif ($action === 'upload_image') {
+                $path = store_cover($_FILES['image'] ?? []);
+                if (!$path || !preg_match('~^/uploads/blog/[a-f0-9]{32}\.(?:jpg|png)$~D', $path)) {
+                    throw new DomainException('Upload a JPEG or PNG image.');
+                }
+                echo json_encode(['url' => site_url($path)], JSON_THROW_ON_ERROR);
+            } else throw new DomainException('Invalid action.');
         } catch (DomainException $ex) {
             http_response_code(422);
-            echo json_encode(['error' => $ex->getMessage()]);
+            $result=['error'=>$ex->getMessage()];
+            if ($ai && ($_POST['action']??'')==='generate_image') $result['remaining']=max(0,$ai['limit']-pinterest_ai_used());
+            echo json_encode($result);
         }
         exit;
     }
@@ -53,8 +69,11 @@ try {
             'kind' => 'Journal',
         ];
     }
+    $items = array_merge(pinterest_ai_gallery($ai),$items);
+    $remaining = $ai ? max(0,$ai['limit']-pinterest_ai_used()) : 0;
     $config = [
         'items' => $items, 'baseUrl' => site_url('/'), 'csrf' => csrf(),
+        'ai' => ['enabled'=>(bool)$ai,'remaining'=>$remaining,'limit'=>$ai['limit']??0,'themes'=>pinterest_ai_themes()],
         'owner' => (int)$user['id'],
         'tomorrow' => (new DateTimeImmutable('tomorrow', new DateTimeZone('America/Cancun')))->format('Y-m-d'),
     ];
@@ -70,30 +89,56 @@ try {
         <a class="active" href="/admin/pinterest.php">Pinterest</a>
     </nav>
     <div class="pin-heading">
-        <div><h1>Pinterest planner</h1><p>Prepare five original pins per day. Import a scheduled CSV into Pinterest Business.</p></div>
+        <div><h1>Pinterest planner</h1><p>Prepare seven original pins per day. Import a scheduled CSV into Pinterest Business.</p></div>
         <a class="sa-button secondary" href="https://help.pinterest.com/en/business/article/bulk-upload-video-pins" target="_blank" rel="noopener noreferrer">Import instructions</a>
     </div>
     <div class="sa-grid pin-stats">
-        <div class="sa-stat">Pins per day<strong>5</strong></div>
-        <div class="sa-stat">Ready in this batch<strong id="pin-count">0 / 150</strong></div>
+        <div class="sa-stat">Pins per day<strong>7</strong></div>
+        <div class="sa-stat">Ready in this batch<strong id="pin-count">0 / 196</strong></div>
         <div class="sa-stat">Days covered<strong id="pin-days">0</strong></div>
         <div class="sa-stat">Schedule<strong id="pin-range">—</strong></div>
     </div>
     <section class="sa-card pin-controls">
-        <div><h2>Schedule</h2><p>9:00, 12:00, 15:00, 18:00 and 21:00 in Cancún (UTC−5); dates in the CSV are converted to UTC.</p></div>
+        <div><h2>Schedule</h2><p>8:00, 10:00, 12:00, 15:00, 17:00, 19:00 and 21:00 in Cancún (UTC−5); dates in the CSV are converted to UTC.</p></div>
         <label class="sa-field">Start date<input id="pin-start" type="date" min="<?=e($config['tomorrow'])?>" value="<?=e($config['tomorrow'])?>"></label>
         <div class="sa-actions">
             <button type="button" id="pin-export" class="sa-button">Download Pinterest CSV</button>
             <button type="button" id="pin-clear" class="sa-button secondary">Clear batch</button>
         </div>
-        <p class="pin-note">Up to 150 distinct images per 30-day batch. Your draft is stored in this browser; downloading does not publish the Pins. Upload the finished CSV in Pinterest Business → Settings → Import content.</p>
+        <p class="pin-note">Up to 196 distinct images per 28-day batch, under the 200-Pin CSV limit. Your draft is stored in this browser; downloading does not publish the Pins. Upload the finished CSV in Pinterest Business → Settings → Import content.</p>
         <div id="pin-status" class="pin-status" role="status" aria-live="polite"></div>
+    </section>
+    <section class="sa-card" id="pin-generator">
+        <div class="pin-section-title">
+            <h2>AI artwork generator</h2>
+            <span id="pin-ai-usage" class="pin-note"><?= $ai ? e($remaining.' / '.$ai['limit'].' generation attempts remaining today') : 'API not configured' ?></span>
+        </div>
+        <p>Create original vertical 1024 × 1536 illustrations in batches of up to seven. Generated JPEGs are saved in your image library and added to the draft with English titles, descriptions and tags.</p>
+        <?php if (!$ai): ?>
+        <div class="sa-message">To activate generation, run <code>sudo php8.3 bin/configure-pinterest-ai.php</code> on the server with your OpenAI API key, then reload this page.</div>
+        <?php endif; ?>
+        <div class="pin-form">
+            <label class="sa-field">Art theme<select id="pin-ai-theme">
+                <?php foreach (pinterest_ai_themes() as $value=>$theme): ?>
+                <option value="<?=e($value)?>"><?=e($theme['board'])?></option>
+                <?php endforeach; ?>
+            </select></label>
+            <label class="sa-field">Image quality<select id="pin-ai-quality"><option value="low">Low (economy)</option><option value="medium" selected>Medium</option><option value="high">High (higher cost)</option></select></label>
+            <label class="sa-field pin-wide">Destination URL<input id="pin-ai-link" type="url" value="<?=e(site_url('/'))?>"></label>
+            <label class="sa-field pin-wide">Subjects (one per line, up to seven)<textarea id="pin-ai-subjects" rows="7" placeholder="Wild roses and fern leaves&#10;A sprig of lavender on ivory paper"></textarea></label>
+        </div>
+        <div class="sa-actions" style="margin-top:16px">
+            <button type="button" id="pin-ai-suggest" class="sa-button secondary">Suggest seven subjects</button>
+            <button type="button" id="pin-ai-generate" class="sa-button" <?= !$ai || !$remaining ? 'disabled' : '' ?>>Generate and add to batch</button>
+        </div>
+        <p class="pin-note">Generation uses the OpenAI API and is billed separately. Nothing is generated until you confirm. Failed or timed-out requests count toward the daily safety limit; review the image library before retrying.</p>
+        <p id="pin-ai-status" class="pin-status" role="status" aria-live="polite"></p>
     </section>
     <section class="sa-card">
         <div class="pin-section-title"><h2>Choose from Sophia Art House</h2><div class="sa-actions"><button type="button" id="pin-add-all" class="sa-button secondary">Add all visible</button></div></div>
-        <div class="pin-filter"><label class="sa-field">Search artwork or Journal<input id="pin-search" type="search" placeholder="Search by title or board"></label></div>
+        <div class="pin-filter"><label class="sa-field">Search artworks, AI images or Journal<input id="pin-search" type="search" placeholder="Search by title or board"></label></div>
         <div id="pin-catalog" class="pin-catalog"></div>
-        <p class="pin-note">The catalogue contains gallery previews. Review every destination and promote only content that is ready to share.</p>
+        <p class="pin-note">The library also includes the 300 most recent generated artworks. Review every destination and promote only content that is ready to share.</p>
     </section>
     <section class="sa-card">
         <h2>Add original images</h2>
@@ -112,7 +157,7 @@ try {
         <div id="pin-queue"></div>
     </section>
     <script type="application/json" id="pin-config"><?=json_encode($config, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR)?></script>
-    <script src="/admin/pinterest.js" defer></script>
+    <script src="/admin/pinterest.js?v=2" defer></script>
     <?php
     page_end();
 } catch (Throwable $ex) {
