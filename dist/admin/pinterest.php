@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__, 2).'/app/blog.php';
 require dirname(__DIR__, 2).'/app/pinterest-ai.php';
+require_once dirname(__DIR__, 2).'/app/product-previews.php';
 
 try {
     $user = require_admin();
@@ -28,6 +29,9 @@ try {
                 if (!$ai) throw new DomainException('Configure image storage first.');
                 if (!is_string($_POST['source']??null)) throw new DomainException('Invalid source artwork.');
                 echo json_encode(['row'=>pinterest_ai_save_mockup($ai,$_POST['source'],$_FILES['image']??[])],JSON_THROW_ON_ERROR);
+            } elseif ($action === 'publish_product_preview') {
+                if (!is_string($_POST['source']??null)) throw new DomainException('Invalid source artwork.');
+                echo json_encode(publish_pinterest_product($_POST['source']),JSON_THROW_ON_ERROR);
             } elseif ($action === 'upload_image') {
                 $path = store_cover($_FILES['image'] ?? []);
                 if (!$path || !preg_match('~^/uploads/blog/[a-f0-9]{32}\.(?:jpg|png)$~D', $path)) {
@@ -74,11 +78,25 @@ try {
         ];
     }
     $items = array_merge(pinterest_ai_gallery($ai),$items);
+    $productsReady=product_previews_ready();
+    $productUrls=$productsReady?preview_product_map():[];
+    foreach($items as &$item) {
+        $source=$item['pair_id']??'';
+        if(isset($productUrls[$source])) {
+            $item['product_url']=$productUrls[$source];
+            // Respect an explicitly chosen custom destination; link home-default pins
+            // to their new public product preview.
+            if($item['link']===site_url('/'))$item['link']=$productUrls[$source];
+        }
+    }
+    unset($item);
     $remaining = $ai ? max(0,$ai['limit']-pinterest_ai_used()) : 0;
     $config = [
         'items' => $items, 'baseUrl' => site_url('/'), 'csrf' => csrf(),
         'ai' => ['enabled'=>(bool)$ai,'remaining'=>$remaining,'limit'=>$ai['limit']??0,'themes'=>pinterest_ai_themes()],
         'owner' => (int)$user['id'],
+        'productsReady'=>$productsReady,
+        'today' => (new DateTimeImmutable('today', new DateTimeZone('America/Cancun')))->format('Y-m-d'),
         'tomorrow' => (new DateTimeImmutable('tomorrow', new DateTimeZone('America/Cancun')))->format('Y-m-d'),
     ];
 
@@ -103,8 +121,8 @@ try {
         <div class="sa-stat">Schedule<strong id="pin-range">—</strong></div>
     </div>
     <section class="sa-card pin-controls">
-        <div><h2>Schedule</h2><p>8:00, 10:00, 12:00, 15:00, 17:00, 19:00 and 21:00 in Cancún (UTC−5); dates in the CSV are converted to UTC.</p></div>
-        <label class="sa-field">Start date<input id="pin-start" type="date" min="<?=e($config['tomorrow'])?>" value="<?=e($config['tomorrow'])?>"></label>
+        <div><h2>Schedule</h2><p>8:00, 10:00, 12:00, 15:00, 17:00, 19:00 and 21:00 in Cancún (UTC−5); dates in the CSV are converted to UTC. If you choose today, the first Pin is scheduled five hours from now, followed by the remaining slots.</p></div>
+        <label class="sa-field">Start date<input id="pin-start" type="date" min="<?=e($config['today'])?>" value="<?=e($config['tomorrow'])?>"></label>
         <div class="sa-actions">
             <button type="button" id="pin-export" class="sa-button">Download Pinterest CSV</button>
             <button type="button" id="pin-clear" class="sa-button secondary">Clear batch</button>
@@ -153,9 +171,10 @@ try {
     </section>
     <section class="sa-card">
         <div class="pin-section-title"><h2>Choose from Sophia Art House</h2><div class="sa-actions"><button type="button" id="pin-add-all" class="sa-button secondary">Add all visible</button></div></div>
+        <?php if (!$productsReady): ?><p class="pin-note">To add artworks to the shop, run <code>php8.3 bin/install-product-previews.php</code> on the server once.</p><?php endif; ?>
         <div class="pin-filter"><label class="sa-field">Search artworks, AI images or Journal<input id="pin-search" type="search" placeholder="Search by title or board"></label></div>
         <div id="pin-catalog" class="pin-catalog"></div>
-        <p class="pin-note">The library also includes the 300 most recent generated artworks. Review every destination and promote only content that is ready to share.</p>
+        <p class="pin-note">The library also includes the 300 most recent generated images. Add an original artwork to the shop as a $6.99 digital preview; an existing mockup is included automatically. No checkout or download is activated. Review every destination and promote only content that is ready to share.</p>
     </section>
     <section class="sa-card">
         <h2>Add original images</h2>
@@ -175,7 +194,7 @@ try {
     </section>
     <script type="application/json" id="pin-config"><?=json_encode($config, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR)?></script>
     <script src="/admin/pinterest-mockup-template.js?v=1" defer></script>
-    <script src="/admin/pinterest.js?v=6" defer></script>
+    <script src="/admin/pinterest.js?v=7" defer></script>
     <?php
     page_end();
 } catch (Throwable $ex) {

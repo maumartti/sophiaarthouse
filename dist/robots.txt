@@ -3,4 +3,4 @@ Disallow:
 Sitemap: https://sophiaarthouse.com/sitemap.xml
 
 Sitemap: https://sophiaarthouse.com/sitemap-blog.php
-
+Sitemap: https://sophiaarthouse.com/sitemap-products.php

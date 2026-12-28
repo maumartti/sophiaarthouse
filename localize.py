@@ -211,4 +211,4 @@ def generate_locales(base, out, pages, data, langs, domain, articles, seo):
             for alt in codes+['x-default']:
                 ET.SubElement(u,'{'+XHTML+'}link',{'rel':'alternate','hreflang':alt,'href':absolute(path,'en' if alt=='x-default' else alt)})
     ET.ElementTree(sitemap).write(out/'sitemap.xml',encoding='utf-8',xml_declaration=True)
-    (out/'robots.txt').write_text('User-agent: *\nDisallow:\nSitemap: '+domain+'/sitemap.xml\n')
+    (out/'robots.txt').write_text('User-agent: *\nDisallow:\nSitemap: '+domain+'/sitemap.xml\nSitemap: '+domain+'/sitemap-blog.php\nSitemap: '+domain+'/sitemap-products.php\n')

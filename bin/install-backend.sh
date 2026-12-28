@@ -9,8 +9,9 @@ SOCKET="/run/php/php$PHP_VERSION-fpm.sock"
 [[ -f "$ROOT/dist/index.html" && -f "$ROOT/app/bootstrap.php" ]] || { echo "Project missing at $ROOT. Run git pull first."; exit 1; }
 command -v "$PHP_BIN" >/dev/null || { echo "Install PHP $PHP_VERSION and extensions: apt install php$PHP_VERSION-cli php$PHP_VERSION-fpm php$PHP_VERSION-mysql php$PHP_VERSION-curl php$PHP_VERSION-mbstring"; exit 1; }
 "$PHP_BIN" -r 'foreach(["pdo_mysql","curl","mbstring","fileinfo","iconv"] as $e){if(!extension_loaded($e)){fwrite(STDERR,"Missing PHP extension: $e\n");exit(1);}}'
-find "$ROOT/app" "$ROOT/bin" "$ROOT/dist/account" "$ROOT/dist/admin" "$ROOT/dist/newsletter" "$ROOT/dist/journal" "$ROOT/dist/blog-api" -type f -name '*.php' -print0 | xargs -0 -n1 "$PHP_BIN" -l
+find "$ROOT/app" "$ROOT/bin" "$ROOT/dist/account" "$ROOT/dist/admin" "$ROOT/dist/newsletter" "$ROOT/dist/journal" "$ROOT/dist/blog-api" "$ROOT/dist/art" "$ROOT/dist/catalog-api" -type f -name '*.php' -print0 | xargs -0 -n1 "$PHP_BIN" -l
 "$PHP_BIN" -l "$ROOT/dist/sitemap-blog.php"
+"$PHP_BIN" -l "$ROOT/dist/sitemap-products.php"
 systemctl enable --now "php$PHP_VERSION-fpm"
 [[ -S "$SOCKET" ]] || { echo "Missing PHP-FPM socket: $SOCKET"; exit 1; }
 install -d -m 0750 -o root -g www-data /etc/sophiaarthouse

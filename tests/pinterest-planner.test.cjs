@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { HEADERS, DAILY, MAX, slot, schedulePlan, prepare, makeCsv, ownUrl, generateSubjects, subjectLines } = require('../dist/admin/pinterest.js');
+const { HEADERS, DAILY, MAX, slot, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, ownUrl, generateSubjects, subjectLines } = require('../dist/admin/pinterest.js');
 const base='https://sophiaarthouse.com/';
 const start='2026-12-28';
 const first={image:base+'assets/prints/rose.webp',media:base+'uploads/blog/rose.jpg',title:'Rose "study"',board:'Vintage Botanical Prints',description:'Flower, vintage art',link:base+'art/rose/',keywords:'vintage, botanical'};
@@ -15,7 +15,7 @@ assert.ok(csv.includes('"Rose ""study"""'));
 assert.ok(csv.includes('"Flower, vintage art"'));
 assert.ok(csv.includes('"2026-12-28T13:00:00"'));
 assert.throws(()=>prepare([first,first],start,base,start),/Duplicate image/);
-assert.throws(()=>prepare([first],'2026-12-27',base,start),/tomorrow/);
+assert.throws(()=>prepare([first],'2026-12-27',base,start),/today/);
 assert.throws(()=>prepare([{...first,title:'=IMPORTXML('}],start,base,start),/unsafe/);
 assert.throws(()=>makeCsv([{...first,media:''}],start,base,start),/Convert WebP/);
 assert.throws(()=>ownUrl('https://evil.test/a.jpg',base,true),/public HTTPS/);
@@ -64,3 +64,19 @@ assert.equal(auto.length,7);
 assert.equal(new Set(auto.map(x=>x.split(':')[0])).size,7);
 assert.equal(generateSubjects('auto',auto,[],()=>0.5).filter(x=>auto.includes(x)).length,0);
 console.log('Subject generator tests passed for all themes and automatic selection, without duplicate ideas.');
+
+const morning=Date.parse('2026-12-28T12:15:00Z'); // 07:15 Cancún.
+const today=scheduleContext(start,start,morning);
+assert.equal(planSlot(today,0).local,'2026-12-28 12:15');
+assert.equal(planSlot(today,0).utc,'2026-12-28T17:15:00');
+assert.ok(today.firstSlots.slice(1).every(s=>s.local>'2026-12-28 13:15'));
+const late=scheduleContext(start,start,Date.parse('2026-12-29T02:30:00Z'));
+assert.equal(planSlot(late,0).local,'2026-12-29 02:30');
+assert.equal(localDay(morning),start);
+const ten=prepare(batch.slice(0,10),start,base,start,true,morning);
+assert.equal(ten.length,10);
+assert.ok(ten.every(r=>r[6]>='2026-12-28T17:15:00'));
+const pairedToday=prepare(pairs.slice(0,14),start,base,start,true,morning);
+assert.equal(pairedToday.length,14);
+assert.equal(new Set(pairedToday.map(r=>r[6])).size,14);
+console.log('Today: first slot five hours ahead, midnight rollover and remaining daily capacity passed.');

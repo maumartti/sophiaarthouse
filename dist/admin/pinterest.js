@@ -51,53 +51,86 @@
         [title, board, description, keywords].forEach(csvCell);
         return { title, board, description, keywords, image, link };
     }
-    // Keep variants of the same artwork on separate days. Allocate paired
-    // groups to the least occupied distinct days, then fill with single Pins.
-    function schedulePlan(rows) {
-        if (!rows.length) return {slots:[],days:0};
-        const groups=new Map(), singles=[];
+    // If today's date is selected, compute the first publication five hours
+    // ahead in Cancún. Subsequent fixed-hour slots must be at least an hour later.
+    function localDay(nowMs) {
+        return new Date(nowMs-5*3600000).toISOString().slice(0,10);
+    }
+    function scheduleContext(start,today,nowMs) {
+        if(parseDay(start)<parseDay(today))throw new Error('Choose today or a later date.');
+        if(start!==today||!Number.isFinite(nowMs))return {start,firstSlots:null,capacity:DAILY};
+        const first=Math.ceil((nowMs+5*3600000)/60000)*60000;
+        const day=localDay(first);
+        const local=new Date(first-5*3600000).toISOString().slice(0,16).replace('T',' ');
+        const firstSlots=[{local,utc:new Date(first).toISOString().slice(0,19)}];
+        for(let i=0;i<DAILY&&firstSlots.length<DAILY;i++){
+            const candidate=slot(day,i);
+            if(Date.parse(candidate.utc+'Z')>=first+3600000)firstSlots.push(candidate);
+        }
+        return {start:day,firstSlots,capacity:firstSlots.length};
+    }
+    function planSlot(context,index) {
+        return index<DAILY&&context.firstSlots?context.firstSlots[index]:slot(context.start,index);
+    }
+    // Keep variants of the same artwork on separate days. Use the most
+    // free day capacity for pairs; fill remaining daily slots with singles.
+    function schedulePlan(rows,firstCapacity=DAILY) {
+        if(!rows.length)return {slots:[],days:0};
+        if(!Number.isInteger(firstCapacity)||firstCapacity<1||firstCapacity>DAILY)throw new Error('Invalid first-day schedule.');
+        const groups=new Map(),singles=[];
         rows.forEach((row,i)=>{
-            if (!row.pair_id) singles.push(i);
-            else {
-                if (!groups.has(row.pair_id)) groups.set(row.pair_id,[]);
+            if(!row.pair_id)singles.push(i);
+            else{
+                if(!groups.has(row.pair_id))groups.set(row.pair_id,[]);
                 groups.get(row.pair_id).push(i);
             }
         });
         const paired=[...groups.values()].filter(g=>g.length>1).sort((a,b)=>b.length-a.length);
-        for(const g of groups.values()) if(g.length===1) singles.push(g[0]);
-        const days=Math.max(Math.ceil(rows.length/DAILY),...paired.map(g=>g.length));
-        if(days>28) throw new Error('This batch cannot fit within 28 days.');
-        const bins=Array.from({length:days},()=>[]);
-        for(const group of paired) {
-            const choices=bins.map((bin,i)=>({i,n:bin.length})).sort((a,b)=>a.n-b.n||a.i-b.i);
-            group.forEach((index,j)=>bins[choices[j].i].push(index));
+        for(const g of groups.values())if(g.length===1)singles.push(g[0]);
+        const minDays=Math.max(Math.ceil((rows.length+DAILY-firstCapacity)/DAILY),...paired.map(g=>g.length));
+        for(let days=minDays;days<=28;days++){
+            const bins=Array.from({length:days},()=>[]);
+            const caps=bins.map((_,i)=>i===0?firstCapacity:DAILY);
+            let fits=true;
+            for(const group of paired){
+                const choices=bins.map((bin,i)=>({i,n:caps[i]-bin.length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n||a.i-b.i);
+                if(choices.length<group.length){fits=false;break;}
+                group.forEach((index,j)=>bins[choices[j].i].push(index));
+            }
+            if(!fits)continue;
+            singles.sort((a,b)=>a-b).forEach(index=>{
+                const bin=bins.find((b,i)=>b.length<caps[i]);
+                if(!bin){fits=false;return;}
+                bin.push(index);
+            });
+            if(!fits)continue;
+            if(!bins[0].length){
+                const later=bins.find((bin,i)=>i>0&&bin.length);
+                if(later)bins[0].push(later.shift());
+            }
+            const slots=[];
+            bins.forEach((bin,d)=>bin.sort((a,b)=>a-b).forEach((index,j)=>{slots[index]=d*DAILY+j;}));
+            return {slots,days:Math.floor(Math.max(...slots)/DAILY)+1};
         }
-        singles.sort((a,b)=>a-b).forEach(index=>{
-            const bin=bins.find(b=>b.length<DAILY);
-            if(!bin) throw new Error('This batch cannot fit within the daily limit.');
-            bin.push(index);
-        });
-        const slots=[];
-        bins.forEach((bin,d)=>bin.sort((a,b)=>a-b).forEach((index,j)=>{slots[index]=d*DAILY+j;}));
-        return {slots,days};
+        throw new Error('This batch cannot fit within 28 days. Remove a few Pins or start tomorrow.');
     }
-    function prepare(rows, start, base, today, requireJpeg = false) {
-        if (!rows.length || rows.length > MAX) throw new Error('Choose between 1 and 196 distinct Pins.');
-        if (parseDay(start) < parseDay(today)) throw new Error('Choose tomorrow or a later date.');
-        const originals = new Set(), exported = new Set();
-        const plan=schedulePlan(rows);
-        return rows.map((row, index) => {
+    function prepare(rows,start,base,today,requireJpeg=false,nowMs) {
+        if(!rows.length||rows.length>MAX)throw new Error('Choose between 1 and 196 distinct Pins.');
+        const context=scheduleContext(start,today,nowMs);
+        const originals=new Set(),exported=new Set();
+        const plan=schedulePlan(rows,context.capacity);
+        return rows.map((row,index)=>{
             try {
-                const value = validateRow(row, base, requireJpeg);
-                const original = ownUrl(row.image, base, true);
-                if (originals.has(original) || exported.has(value.image)) throw new Error('Duplicate image. Each Pin in this batch needs a distinct image.');
-                originals.add(original); exported.add(value.image);
-                return [value.title, value.image, value.board, '', value.description, value.link, slot(start, plan.slots[index]).utc, value.keywords];
-            } catch (err) { throw new Error('Pin ' + (index + 1) + ': ' + err.message); }
+                const value=validateRow(row,base,requireJpeg);
+                const original=ownUrl(row.image,base,true);
+                if(originals.has(original)||exported.has(value.image))throw new Error('Duplicate image. Each Pin in this batch needs a distinct image.');
+                originals.add(original);exported.add(value.image);
+                return [value.title,value.image,value.board,'',value.description,value.link,planSlot(context,plan.slots[index]).utc,value.keywords];
+            } catch(err){throw new Error('Pin '+(index+1)+': '+err.message);}
         }).sort((a,b)=>a[6].localeCompare(b[6]));
     }
-    function makeCsv(rows, start, base, today) {
-        return [HEADERS, ...prepare(rows,start,base,today,true)].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+    function makeCsv(rows,start,base,today,nowMs) {
+        return [HEADERS,...prepare(rows,start,base,today,true,nowMs)].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
     }
     const suggestions = {
         botanical:['Wild roses and fern leaves','Lavender stems in bloom','Delicate lily of the valley','A branch of olive leaves','Blue cornflower specimens','Wild chamomile flowers','Eucalyptus and seed pods','Soft pink peony blossoms','A climbing jasmine vine','A maidenhair fern study','White anemones and leaves','An artichoke with intricate foliage','Orange nasturtium blooms','A red poppy against ivory paper','Dried grasses and seed heads','A magnolia branch in spring'],
@@ -172,7 +205,7 @@
         return String(value||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
     }
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { HEADERS, DAILY, MAX, parseDay, slot, ownUrl, schedulePlan, prepare, makeCsv, generateSubjects, subjectLines };
+        module.exports = { HEADERS, DAILY, MAX, parseDay, slot, ownUrl, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, generateSubjects, subjectLines };
         return;
     }
 
@@ -187,9 +220,15 @@
         if (Array.isArray(saved.rows)) rows = saved.rows.filter(row => {
             try { ownUrl(row.image, cfg.baseUrl, true); return true; } catch { return false; }
         }).slice(0, MAX);
-        if (saved.start && parseDay(saved.start) >= parseDay(cfg.tomorrow)) start.value = saved.start;
+        if (saved.start && parseDay(saved.start) >= parseDay(cfg.today||cfg.tomorrow)) start.value = saved.start;
     } catch { /* The draft can still be used without browser storage. */ }
 
+    // Use the server-provided product links without overwriting custom Pin links.
+    const publicHome=ownUrl(cfg.baseUrl,cfg.baseUrl);
+    for(const row of rows){
+        const item=cfg.items.find(x=>x.image===row.image);
+        if(item?.product_url&&row.link===publicHome){row.link=item.product_url;row.product_url=item.product_url;}
+    }
     function persist() {
         try { localStorage.setItem(key, JSON.stringify({rows, start:start.value})); }
         catch { if (!storageWarning) { storageWarning = true; status('Browser storage is unavailable. Save your CSV before leaving.',true); } }
@@ -249,6 +288,31 @@
                 mock.disabled=busy||rows.length>=MAX;
                 tile.append(mock);
             }
+            if(item.product_url){
+                const a=element('a','sa-button secondary','View product');a.href=item.product_url;a.target='_blank';a.rel='noopener noreferrer';
+                tile.append(a);
+                tile.append(element('small','','Shop preview · $6.99'));
+            } else if(item.variant==='artwork'&&item.id&&cfg.productsReady){
+                const publish=btn('Add to shop · $6.99',async()=>{
+                    if(busy||!confirm('Publish this artwork as a $6.99 digital product preview? Purchases and downloads remain disabled.'))return;
+                    setBusy(true);
+                    try {
+                        const body=new FormData();body.append('csrf',cfg.csrf);body.append('action','publish_product_preview');body.append('source',item.id);
+                        const response=await fetch('/admin/pinterest.php',{method:'POST',body,credentials:'same-origin'});
+                        const data=await response.json();
+                        if(!response.ok||!data.url)throw new Error(data.error||'Could not publish product preview.');
+                        const url=ownUrl(data.url,cfg.baseUrl);
+                        for(const row of [...cfg.items,...rows]){
+                            if(row.pair_id!==item.id)continue;
+                            row.product_url=url;
+                            if(row.link===publicHome)row.link=url;
+                        }
+                        persist();aiStatus('Product preview published. Existing draft Pins with a home destination now link to the product.');
+                    } catch(err){aiStatus(err.message,true);}
+                    finally{setBusy(false);}
+                });
+                publish.disabled=busy;tile.append(publish);
+            }
             root.append(tile);
         }
         if (!root.children.length) root.append(element('p','','No matching images.'));
@@ -270,13 +334,14 @@
         if (!rows.length) {
             root.append(element('p','','No Pins yet. Choose art from the catalogue or upload your own images.')); return;
         }
-        const plan=schedulePlan(rows);
+        let plan,ctx;
+        try{const now=Date.now();ctx=scheduleContext(start.value,localDay(now),now);plan=schedulePlan(rows,ctx.capacity);}catch{}
         rows.forEach((row,i) => {
             const box = element('article','pin-row');
             const info = element('div'), img = element('img');
             img.src = row.media || row.image; img.alt = row.title; img.loading = 'lazy';
             let when = 'Select a date';
-            try { when = slot(start.value,plan.slots[i]).local; } catch {}
+            try { when = planSlot(ctx,plan.slots[i]).local; } catch {}
             info.append(img,element('span','pin-when',when));
             const fields = element('div','pin-fields');
             fields.append(field(row,'title','Title',false,100,true),field(row,'board','Board',false,100,false),
@@ -289,12 +354,15 @@
     }
     function refresh() {
         $('pin-count').textContent = rows.length + ' / ' + MAX;
-        const plan=schedulePlan(rows);
-        $('pin-days').textContent = String(plan.days);
-        let range = '—';
-        try { if(rows.length) range = start.value.slice(5) + ' → ' + slot(start.value,(plan.days-1)*DAILY).local.slice(5,10); } catch {}
-        $('pin-range').textContent = range;
-        $('pin-export').disabled = busy || !rows.length;
+        let range='—',days=0,valid=true;
+        try{
+            const now=Date.now(),ctx=scheduleContext(start.value,localDay(now),now),plan=schedulePlan(rows,ctx.capacity);
+            days=plan.days;
+            if(rows.length){const slots=plan.slots.map(i=>planSlot(ctx,i).local).sort();range=slots[0].slice(5,10)+' → '+slots.at(-1).slice(5,10);}
+        }catch(err){valid=false;if(rows.length)status(err.message,true);}
+        $('pin-days').textContent=String(days);
+        $('pin-range').textContent=range;
+        $('pin-export').disabled=busy||!rows.length||!valid;
         $('pin-clear').disabled = busy || !rows.length;
         renderCatalog(); renderQueue();
         updateAI();
@@ -376,6 +444,8 @@
         try{data=await response.json();}catch{throw new Error('Could not save mockup. Reload the library and try Create / add mockup.');}
         if(!response.ok||!data.row)throw new Error(data.error||'Could not save mockup.');
         ownUrl(data.row.image,cfg.baseUrl,true);
+        const artProduct=cfg.items.find(x=>x.id===art.id)?.product_url;
+        if(artProduct){data.row.product_url=artProduct;if(data.row.link===publicHome)data.row.link=artProduct;}
         cfg.items.unshift(data.row);
         return data.row;
     }
@@ -497,7 +567,7 @@
     });
     $('pin-export').addEventListener('click',async()=>{
         if(busy)return;
-        try { prepare(rows,start.value,cfg.baseUrl,cfg.tomorrow); }
+        try { prepare(rows,start.value,cfg.baseUrl,localDay(Date.now()),false,Date.now()); }
         catch(err) { return status(err.message,true); }
         setBusy(true);
         try {
@@ -508,13 +578,14 @@
                     row.media=await upload(row.image); persist();
                 }
             }
-            const csv = makeCsv(rows,start.value,cfg.baseUrl,cfg.tomorrow);
+            const now=Date.now();
+            const csv=makeCsv(rows,start.value,cfg.baseUrl,localDay(now),now);
             const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
             const link=element('a');
             link.href=url; link.download='sophia-pinterest-'+start.value+'.csv';
             document.body.append(link); link.click(); link.remove();
             setTimeout(()=>URL.revokeObjectURL(url),1000);
-            status('CSV downloaded: '+rows.length+' Pins across '+schedulePlan(rows).days+' days. Import it in Pinterest Business to publish on schedule.');
+            status('CSV downloaded: '+rows.length+' Pins across '+schedulePlan(rows,scheduleContext(start.value,localDay(now),now).capacity).days+' days. Import it in Pinterest Business to publish on schedule.');
         } catch(err) { status(err.message,true); }
         finally { setBusy(false); }
     });

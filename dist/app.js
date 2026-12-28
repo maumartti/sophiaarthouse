@@ -5,7 +5,7 @@ const lang=document.documentElement.lang||"en";
 const prefix=lang==="en"?"":"/"+lang;
 const ui=window.SOPHIA_UI||{};
 const t=k=>ui[k]||k;
-const artPath=p=>prefix+"/art/"+p.slug+"/";
+const artPath=p=>p.url||prefix+"/art/"+p.slug+"/";
 const bySlug=new Map(products.map(p=>[p.slug,p]));
 const $=s=>document.querySelector(s);
 const money=n=>new Intl.NumberFormat(lang==="en"?"en-US":lang,{style:"currency",currency:"USD"}).format(n);
@@ -14,19 +14,21 @@ const labelSize=k=>k.replace("x"," × ")+" "+t("inches");
 function getStored(key, fallback){try{const v=JSON.parse(localStorage.getItem(key));return Array.isArray(v)?v:fallback}catch{return fallback}}
 function store(key,val){try{localStorage.setItem(key,JSON.stringify(val))}catch{}}
 const savedKey="sophia-favorites-v2",cartKey="sophia-cart-v2";
-let saved=[...new Set(getStored(savedKey,[]).filter(x=>bySlug.has(x)))];
+let saved=[...new Set(getStored(savedKey,[]).filter(x=>typeof x==="string"&&x.length<=180))];
 let cart=getStored(cartKey,[]).filter(i=>i&&bySlug.has(i.slug)&&bySlug.get(i.slug).format!=="digital-preview"&&Object.hasOwn(sizes,i.size)).map(i=>({slug:i.slug,size:i.size,qty:Math.max(1,Math.min(20,Math.floor(Number(i.qty)||1)))}));
 const html=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const heart='<svg viewBox="0 0 24 24"><path d="M20.8 8.6c0 4-8.8 9.6-8.8 9.6S3.2 12.6 3.2 8.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.8 1.9Z"/></svg>';
 function price(i){return bySlug.get(i.slug).price+sizes[i.size]}
 function count(){if($("#bagCount"))$("#bagCount").textContent=cart.reduce((a,i)=>a+i.qty,0)}
 function refreshHearts(){document.querySelectorAll("[data-favorite]").forEach(el=>{const on=saved.includes(el.dataset.favorite);el.setAttribute("aria-pressed",String(on));const p=bySlug.get(el.dataset.favorite);if(p)el.setAttribute("aria-label",(on?t("removeFavorite"):t("save"))+" "+p.name)})}
-function card(p){return `<article class="product-card" data-product-card><div class="product-visual"><a class="product-image" href="${artPath(p)}" aria-label="${html(t("view"))} ${html(p.name)}"><img class="print-image${p.aspect==="portrait"?" portrait-print":""}" src="/assets/prints/${p.slug}.webp" alt="${html(p.name)} · ${html(t("artwork"))}" width="${p.width||(p.aspect==="portrait"?1024:512)}" height="${p.height||(p.aspect==="portrait"?1536:512)}" loading="lazy"></a><button class="favorite-button" data-favorite="${p.slug}" aria-label="${html(t("save"))} ${html(p.name)}" aria-pressed="false">${heart}</button></div><div class="product-info"><div><h3><a class="product-title" href="${artPath(p)}">${html(p.name)}</a></h3><p class="product-meta">${p.format==="digital-preview"?html(t("digitalPreview")):html(p.style)+" · "+html(t("print"))}</p></div><span class="price">${p.format==="digital-preview"?money(p.price)+" USD":html(t("from"))+" "+money(p.price)}</span></div></article>`}
-function renderFavorites(){const el=$("#favoritesGrid");if(!el)return;el.innerHTML=saved.map(s=>card(bySlug.get(s))).join("");$("#favoritesEmpty").hidden=saved.length>0;refreshHearts()}
+function card(p){return `<article class="product-card" data-product-card data-slug="${html(p.slug)}" data-price="${html(p.price)}" data-name="${html(p.name)}"><div class="product-visual"><a class="product-image" href="${html(artPath(p))}" aria-label="${html(t("view"))} ${html(p.name)}"><img class="print-image${p.aspect==="portrait"?" portrait-print":""}" src="${html(p.image||("/assets/prints/"+p.slug+".webp"))}" alt="${html(p.name)} · ${html(t("artwork"))}" width="${p.width||(p.aspect==="portrait"?1024:512)}" height="${p.height||(p.aspect==="portrait"?1536:512)}" loading="lazy"></a><button class="favorite-button" data-favorite="${html(p.slug)}" aria-label="${html(t("save"))} ${html(p.name)}" aria-pressed="false">${heart}</button></div><div class="product-info"><div><h3><a class="product-title" href="${html(artPath(p))}">${html(p.name)}</a></h3><p class="product-meta">${p.format==="digital-preview"?html(t("digitalPreview")):html(p.style)+" · "+html(t("print"))}</p></div><span class="price">${p.format==="digital-preview"?money(p.price)+" USD":html(t("from"))+" "+money(p.price)}</span></div></article>`}
+function renderFavorites(){const el=$("#favoritesGrid");if(!el)return;const visible=saved.filter(s=>bySlug.has(s));el.innerHTML=visible.map(s=>card(bySlug.get(s))).join("");$("#favoritesEmpty").hidden=visible.length>0;refreshHearts()}
 document.addEventListener("click",e=>{const btn=e.target.closest("[data-favorite]");if(!btn)return;const slug=btn.dataset.favorite;if(!bySlug.has(slug))return;saved=saved.includes(slug)?saved.filter(x=>x!==slug):[...saved,slug];store(savedKey,saved);refreshHearts();renderFavorites()});
 const sort=$("#sort"),sortGrid=$("#sortableGrid");
-if(sort&&sortGrid){const original=[...sortGrid.children];sort.addEventListener("change",()=>{let list=[...original];if(sort.value==="price-asc")list.sort((a,b)=>(a.dataset.price===""?Infinity:Number(a.dataset.price))-(b.dataset.price===""?Infinity:Number(b.dataset.price)));if(sort.value==="price-desc")list.sort((a,b)=>(a.dataset.price===""?Infinity:0)-(b.dataset.price===""?Infinity:0)||Number(b.dataset.price)-Number(a.dataset.price));if(sort.value==="name")list.sort((a,b)=>a.dataset.name.localeCompare(b.dataset.name));list.forEach(e=>sortGrid.append(e))})}
-if($("#searchGrid")){const query=(new URLSearchParams(location.search).get("q")||"").trim().slice(0,200);$("#pageQuery").value=query;const normalize=v=>v.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLocaleLowerCase(lang);const normalized=normalize(query);const terms=normalized.split(/\s+/).filter(Boolean);const list=products.filter(p=>{const target=[p.name,p.style,p.description,p.palette,p.searchTerms||"",...p.categories.map(c=>c.replaceAll("-"," "))].join(" ");return terms.every(t=>normalize(target).includes(t))});$("#searchGrid").innerHTML=list.map(card).join("");$("#searchCount").textContent=query?`${list.length} ${t(list.length===1?"artwork":"artworks")} ${t("matching")} “${query}”`:`${list.length} ${t("artworks")}`;$("#searchEmpty").hidden=list.length!==0}
+const original=sortGrid?[...sortGrid.children]:[];
+if(sort&&sortGrid){sort.addEventListener("change",()=>{let list=[...original];if(sort.value==="price-asc")list.sort((a,b)=>(a.dataset.price===""?Infinity:Number(a.dataset.price))-(b.dataset.price===""?Infinity:Number(b.dataset.price)));if(sort.value==="price-desc")list.sort((a,b)=>(a.dataset.price===""?Infinity:0)-(b.dataset.price===""?Infinity:0)||Number(b.dataset.price)-Number(a.dataset.price));if(sort.value==="name")list.sort((a,b)=>a.dataset.name.localeCompare(b.dataset.name));list.forEach(e=>sortGrid.append(e))})}
+function renderSearch(){if(!$("#searchGrid"))return;const query=(new URLSearchParams(location.search).get("q")||"").trim().slice(0,200);$("#pageQuery").value=query;const normalize=v=>v.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLocaleLowerCase(lang);const normalized=normalize(query);const terms=normalized.split(/\s+/).filter(Boolean);const list=products.filter(p=>{const target=[p.name,p.style,p.description,p.palette,p.searchTerms||"",...p.categories.map(c=>c.replaceAll("-"," "))].join(" ");return terms.every(t=>normalize(target).includes(t))});$("#searchGrid").innerHTML=list.map(card).join("");$("#searchCount").textContent=query?`${list.length} ${t(list.length===1?"artwork":"artworks")} ${t("matching")} “${query}”`:`${list.length} ${t("artworks")}`;$("#searchEmpty").hidden=list.length!==0}
+renderSearch();
 const form=$("#productForm");
 if(form){const p=bySlug.get(form.dataset.slug);const sel=$("#printSize"),qty=$("#quantity");const refreshPrice=()=>{$("#detailPrice").innerHTML=money(p.price+sizes[sel.value])+" <small>USD</small>"};sel.addEventListener("change",refreshPrice);form.addEventListener("submit",e=>{e.preventDefault();const n=Number(qty.value);if(!Number.isInteger(n)||n<1||n>20)return;const old=cart.find(x=>x.slug===p.slug&&x.size===sel.value);if(old){old.qty=Math.min(20,old.qty+n)}else cart.push({slug:p.slug,size:sel.value,qty:n});store(cartKey,cart);count();$("#productMessage").innerHTML=html(t("added"))+' <a class="text-link" href="'+prefix+'/cart/">'+html(t("viewBag"))+'</a>' })}
 function cartRow(i,index,editable){const p=bySlug.get(i.slug);const controls=editable?`<div class="cart-controls"><label for="cartQty${index}">${html(t("qty"))}</label><input id="cartQty${index}" type="number" min="1" max="20" value="${i.qty}" data-qty="${index}" aria-label="${html(t("quantityFor"))} ${html(p.name)}"><button class="text-link" data-remove="${index}">${html(t("remove"))}</button></div>`:`<p>${html(t("quantity"))}: ${i.qty}</p>`;return `<article class="cart-row"><a href="${artPath(p)}"><img src="/assets/prints/${p.slug}.webp" alt="${html(p.name)}" width="100" height="100" loading="lazy"></a><div><h3><a href="${artPath(p)}">${html(p.name)}</a></h3><p>${labelSize(i.size)} · ${html(t("unframed"))}</p>${controls}</div><strong>${money(price(i)*i.qty)}</strong></article>`}
@@ -79,3 +81,41 @@ count();refreshHearts();renderFavorites();renderCart();
 })();
 
 ;document.querySelectorAll('footer a[href="/privacy/"]').forEach(a=>{a.href="/account/privacy.php"});
+
+// Public previews published from the Pinterest panel. The static catalog is
+// retained as a fallback; dynamic products are always non-purchasable previews.
+;(() => {
+ const path=location.pathname.replace(/^\/(es|it|fr|de|pt)(?=\/)/,"").replace(/\/$/,"")||"/";
+ const onCatalog=sortGrid||$("#searchGrid")||$("#favoritesGrid")||path==="/";
+ if(!onCatalog)return;
+ const category=path.startsWith("/collections/")?path.slice("/collections/".length):null;
+ fetch("/catalog-api/",{credentials:"same-origin"}).then(r=>r.ok?r.json():[]).then(list=>{
+  if(!Array.isArray(list))return;
+  const added=[];
+  for(const p of list){
+   if(!p||typeof p.slug!=="string"||!/^[a-z0-9-]{1,180}$/.test(p.slug)||bySlug.has(p.slug))continue;
+   if(typeof p.name!=="string"||typeof p.description!=="string"||!Array.isArray(p.categories)||p.categories.some(c=>typeof c!=="string"))continue;
+   if(typeof p.image!=="string"||!/^\/uploads\/blog\/[a-f0-9]{32}\.jpg$/.test(p.image))continue;
+   if(p.url!=="/art/preview.php?slug="+encodeURIComponent(p.slug)||p.currency!=="USD"||!Number.isFinite(p.price)||p.price<0)continue;
+   const product={...p,format:"digital-preview",aspect:"portrait",style:"Art print"};
+   products.push(product);bySlug.set(product.slug,product);added.push(product);
+  }
+  if(sortGrid&&added.length){
+   const related=path==="/shop"||path==="/new-arrivals"?added:category?added.filter(p=>p.categories.includes(category)):[];
+   if(related.length){
+    const template=document.createElement("template");template.innerHTML=related.map(card).join("");
+    const cards=[...template.content.children];
+    sortGrid.prepend(template.content);original.unshift(...cards);
+    const count=$("#resultCount");if(count)count.textContent=sortGrid.children.length+" "+t("artworks");
+    sort?.dispatchEvent(new Event("change"));
+   }
+  }
+  if(path==="/"&&added.length){
+   const section=document.createElement("section");section.className="art-section";
+   const labels={en:"Latest artworks",es:"Nuevas obras",it:"Nuove opere",fr:"Nouvelles œuvres",de:"Neue Kunstwerke",pt:"Novas obras"};
+   section.innerHTML='<div class="main-width section"><div class="section-heading"><h2>'+html(labels[lang]||labels.en)+'</h2><a class="text-link" href="'+prefix+'/new-arrivals/">'+html(({en:"View all",es:"Ver todas",it:"Vedi tutte",fr:"Tout voir",de:"Alle ansehen",pt:"Ver todas"})[lang]||"View all")+'</a></div><div class="product-grid">'+added.slice(0,8).map(card).join("")+'</div></div>';
+   const main=document.querySelector("main");if(main)main.append(section);
+  }
+  renderSearch();renderFavorites();refreshHearts();
+ }).catch(()=>{});
+})();

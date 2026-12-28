@@ -201,3 +201,31 @@ Google Tag Manager container GTM-T52Z7N5G is included once in the head of public
 static pages and dynamic journal articles. Configure and publish a GA4 tag inside
 the container, then verify with Tag Assistant and Analytics real-time reports.
 Private authenticated pages do not get analytics tracking by default.
+
+### Publish selected Pinterest art as a catalog preview
+
+Run once after updating the repository:
+```sh
+cd /var/www/sophiaarthouse
+php8.3 bin/install-product-previews.php
+```
+If the application database user cannot create tables, import
+database/pinterest_product_previews.sql into the same database with phpMyAdmin
+and reload the Pinterest administrator. Use **Add to shop · $6.99** on a saved
+standalone generated artwork. This creates a single draft product in the
+existing products table and explicitly publishes only its public preview.
+No checkout, paid offer, or digital asset is enabled. The associated mockup,
+when present, appears as the second image. Generated previews appear in
+Shop, New Arrivals, their relevant existing collections and the latest
+artworks on the homepage. Initially the generated title/description is English;
+existing translated static catalog pages remain unchanged.
+A published preview has its own indexable URL and is listed in
+/sitemap-products.php. In the Pinterest draft, artwork/mockup links pointing
+to the home page change to the product URL, but custom destinations and
+already exported or published Pins are not changed.
+
+Choose today's date to schedule the first Pin five hours from the current
+Cancún time (rounded up to the next minute), with the remaining available
+time slots following it and seven Pins per day at most. If that crosses
+midnight the first date will be tomorrow. Download the CSV shortly before
+importing it; the program recalculates the five-hour offset at export.
