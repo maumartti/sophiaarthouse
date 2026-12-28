@@ -37,6 +37,29 @@ function cards(array $posts): string {
     foreach($posts as $p) $html.='<a class="journal-card" href="'.e(post_url($p)).'"><img src="'.e(cover_url($p['cover_image'])).'" alt="'.e($p['cover_alt']?:$p['title']).'" width="512" height="512" loading="lazy"><h2>'.e($p['title']).'</h2><p>'.e($p['excerpt']).'</p></a>';
     return $html;
 }
+// Only standalone images from the site's permitted static or blog-upload paths.
+function blog_inline_image(string $line): ?array {
+    if (!preg_match('~^!\[([^\]\r\n]+)\]\((/[^)\r\n]+)\)(?:\s+\{download\})?$~D',trim($line),$m)) return null;
+    if (trim($m[1])==='' || cover_url($m[2])!==$m[2]) return null;
+    // The default cover is also a valid path; the validator rejects unknown paths.
+    return ['alt'=>trim($m[1]),'path'=>$m[2],'download'=>str_ends_with(trim($line),' {download}')];
+}
+function blog_content_images(string $body): array {
+    $images=[];
+    foreach(preg_split('/\r\n|\r|\n/',$body) as $line) {
+        $img=blog_inline_image($line);
+        if ($img) $images[$img['path']]=$img;
+    }
+    return $images;
+}
+function render_blog_image(array $img): string {
+    $path=$img['path']; $alt=$img['alt'];
+    $size=@getimagesize(dirname(__DIR__).'/dist'.$path);
+    $dimensions=$size?' width="'.(int)$size[0].'" height="'.(int)$size[1].'"':'';
+    $html='<figure class="sa-article-figure"><img src="'.e($path).'" alt="'.e($alt).'"'.$dimensions.' loading="lazy" decoding="async">';
+    if ($img['download']) $html.='<figcaption><a class="sa-button" href="'.e($path).'" download aria-label="'.e('Download free coloring page: '.$alt).'">Download free coloring page</a></figcaption>';
+    return $html.'</figure>';
+}
 function render_blog_content(string $body): string {
     // Minimal safe editor syntax: headings, paragraphs, bullets and bold. HTML is never executed.
     $lines=preg_split('/\r\n|\r|\n/',$body);
@@ -50,7 +73,8 @@ function render_blog_content(string $body): string {
     };
     $flush=static function()use(&$para,&$out,$format):void{if($para){$out.='<p class="sa-article-line">'.$format(implode("\n",$para)).'</p>';$para=[];}};
     foreach($lines as $line){
-        if(preg_match('/^(#{2,3})\s+(.+)$/',$line,$m)){$flush();if($list){$out.='</ul>';$list=false;}$tag=strlen($m[1])===2?'h2':'h3';$out.='<'.$tag.'>'.$format($m[2]).'</'.$tag.'>';}
+        if($img=blog_inline_image($line)){$flush();if($list){$out.='</ul>';$list=false;}$out.=render_blog_image($img);}
+        elseif(preg_match('/^(#{2,3})\s+(.+)$/',$line,$m)){$flush();if($list){$out.='</ul>';$list=false;}$tag=strlen($m[1])===2?'h2':'h3';$out.='<'.$tag.'>'.$format($m[2]).'</'.$tag.'>';}
         elseif(preg_match('/^[-*]\s+(.+)$/',$line,$m)){$flush();if(!$list){$out.='<ul>';$list=true;}$out.='<li>'.$format($m[1]).'</li>';}
         elseif(trim($line)===''){$flush();if($list){$out.='</ul>';$list=false;}}
         else{if($list){$out.='</ul>';$list=false;}$para[]=$line;}
