@@ -9,6 +9,11 @@ function blog_slug(string $value): string {
     if ($value===''||strlen($value)>180) throw new DomainException('Enter a valid URL slug (up to 180 characters).');
     return $value;
 }
+// Explicitly invoked by CLI setup/publishing, never by a public GET request.
+function freebies_category_id(): int {
+    q("INSERT INTO blog_categories(slug,name) VALUES ('freebies','Freebies') ON DUPLICATE KEY UPDATE slug=slug");
+    return (int)q("SELECT id FROM blog_categories WHERE slug='freebies'")->fetchColumn();
+}
 function cover_url(?string $url): string {
     if ($url && preg_match('~^/(?:assets/[a-zA-Z0-9_./-]+\.(?:webp|png|jpe?g)|uploads/blog/[a-f0-9]{32}\.(?:webp|png|jpg))$~D',$url) && !str_contains($url,'..')) return $url;
     return '/assets/botanical-hero.webp';

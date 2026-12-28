@@ -119,3 +119,15 @@ count();refreshHearts();renderFavorites();renderCart();
   renderSearch();renderFavorites();refreshHearts();
  }).catch(()=>{});
 })();
+
+/* Freebies is an English resource hub; link it from every locale without
+   duplicating links already in the generated navigation. */
+;(() => {
+ const labels={en:"Freebies",es:"Recursos gratis",it:"Risorse gratuite",fr:"Ressources gratuites",de:"Gratis-Downloads",pt:"Recursos grátis"};
+ for(const nav of document.querySelectorAll(".desktop-nav,.mobile-nav,.footer-grid > div:nth-child(2)")){
+  if(nav.querySelector('a[href="/freebies/"]'))continue;
+  const a=document.createElement("a");a.href="/freebies/";a.textContent=labels[lang]||labels.en;
+  const journal=Array.from(nav.querySelectorAll("a")).find(el=>el.getAttribute("href")?.endsWith("/journal/"));
+  if(journal)journal.after(a);else nav.append(a);
+ }
+})();

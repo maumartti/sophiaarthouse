@@ -272,3 +272,7 @@ php8.3 bin/publish-valentine-coloring-pages.php
 ```
 
 The ZIP is built under `private-downloads/`, outside the document root, from the committed PNGs. It must be readable by PHP-FPM. The form is disabled until the ZIP exists and `mail_enabled` plus a valid `mail_from` are configured. The configured email transport delivers a signed 30-day link and, for unconfirmed addresses, a separate newsletter confirmation link. Only confirmed newsletter subscribers receive later marketing messages. The publisher updates an unchanged older version of this article without duplicating it; manually edited versions are preserved for admin editing.
+
+### Freebies resource hub
+
+Run `php8.3 bin/install-freebies.php` once after deploying to create the Blog category and link the existing Valentine article. Future English Journal posts published under the **Freebies** category appear automatically at `/freebies/`. The hub is listed in the blog sitemap and links to each article's own download or signup flow. The category does not automatically implement a new email download pack; configure the delivery for each new resource before publishing.

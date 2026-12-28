@@ -63,3 +63,6 @@ footer .brand-lockup img{filter:brightness(1.075) contrast(1.025) invert(1) gray
 
 .sa-account-icon{flex-shrink:0}.footer-brand>a[href^="/newsletter/"]{display:inline-block;margin-top:14px;border-bottom:1px solid currentColor;padding-bottom:3px}@media(max-width:600px){.utilities{gap:6px}.sa-account-icon{width:30px}}
 
+
+/* Preserve comfortable navigation spacing after adding the Freebies link. */
+@media(min-width:951px) and (max-width:1150px){.desktop-nav{display:none}.menu-button{display:grid}.mobile-nav:not([hidden]){display:flex;flex-direction:column;gap:0}.mobile-nav a{padding:13px 0;border-top:1px solid var(--line)}}

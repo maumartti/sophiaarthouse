@@ -162,7 +162,7 @@ def generate_locales(base, out, pages, data, langs, domain, articles, seo):
                     for attr in ('href','action','src'):
                         link=el.get(attr,'')
                         if link=='/catalog-data.js':el.set(attr,'/'+lang+link)
-                        elif attr in ('href','action') and link.startswith('/') and not link.startswith('//') and not re.search(r'\.[a-zA-Z0-9]+$',link):el.set(attr,'/'+lang+link)
+                        elif attr in ('href','action') and link!='/freebies/' and link.startswith('/') and not link.startswith('//') and not re.search(r'\.[a-zA-Z0-9]+$',link):el.set(attr,'/'+lang+link)
             # Language chooser stays on the equivalent localized page.
             util=cls(root,'utilities')[0]
             switch=etree.Element('details',{'class':'language-switch'})
