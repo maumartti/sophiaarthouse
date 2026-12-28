@@ -102,9 +102,10 @@ function pinterest_ai_payload(string $theme, string $subject, string $quality, s
     if (mb_strlen($subject)<3 || mb_strlen($subject)>110 || preg_match('/[\x00-\x1f\x7f]/',$subject)
         || preg_match('/^[=+\-@]/',$subject)) throw new DomainException('Enter one subject, 3–110 characters, per image.');
     if (!in_array($quality,['low','medium','high'],true)) throw new DomainException('Invalid image quality.');
+    $artFocus=in_array($focus,['living-room','living-room-decor','above-bed'],true)?'prints':$focus;
     return [
         'model'=>PINTEREST_AI_MODEL,
-        'prompt'=>'Create a new original illustration for Sophia Art House. Subject of the artwork: '.$subject.'. Art direction: '.$themes[$theme]['style'].'. Presentation: '.$focuses[$focus]['direction'].' Vertical 2:3 composition, fine-art details, strong composition and a visually compelling focal point for art and home-decor inspiration. No text, signatures, logos, branding, watermarks or existing copyrighted characters. Do not copy existing artworks; create an independent original composition.',
+        'prompt'=>'Create a new original illustration for Sophia Art House. Subject of the artwork: '.$subject.'. Art direction: '.$themes[$theme]['style'].'. Presentation: '.$focuses[$artFocus]['direction'].' Always show only the standalone artwork edge to edge, never a frame, furniture, wall or room scene. Vertical 2:3 composition, fine-art details, strong composition and a visually compelling focal point for art and home-decor inspiration. No text, signatures, logos, branding, watermarks or existing copyrighted characters. Do not copy existing artworks; create an independent original composition.',
         'n'=>1, 'size'=>'1024x1536', 'quality'=>$quality,
         'output_format'=>'jpeg','output_compression'=>88,
     ];
@@ -177,7 +178,8 @@ function pinterest_ai_generate(array $settings,string $theme,string $subject,str
     $path='/uploads/blog/'.$filename;
     $style=pinterest_ai_themes()[$theme];
     $subject=trim($subject);
-    $seo=pinterest_ai_focuses()[$focus];
+    $artFocus=in_array($focus,['living-room','living-room-decor','above-bed'],true)?'prints':$focus;
+    $seo=pinterest_ai_focuses()[$artFocus];
     // Preserve the search focus even for long subjects. Use a natural title,
     // the exact relevant keyword in the keyword list, and no offer claims.
     $titleSuffix=' | '.$seo['title'];
@@ -186,9 +188,10 @@ function pinterest_ai_generate(array $settings,string $theme,string $subject,str
         'image'=>site_url($path), 'media'=>site_url($path),
         'title'=>mb_substr($subject,0,100-mb_strlen($titleSuffix)).$titleSuffix,
         'board'=>$style['board'],
-        'description'=>'Explore '.$seo['detail'].' featuring '.$subject.'. Original AI-assisted visual inspiration from Sophia Art House.',
+        'description'=>'Explore '.$seo['detail'].' featuring '.$subject.'. Discover more art and home decor inspiration at Sophia Art House.',
         'link'=>$link,'keywords'=>implode(', ',$keywordList),
-        'kind'=>'AI artwork','created_at'=>gmdate('c'),
+        'kind'=>'Artwork','created_at'=>gmdate('c'),
+        'id'=>$id,'pair_id'=>$id,'variant'=>'artwork','subject'=>$subject,'theme'=>$theme,'focus'=>$focus,
     ];
     pinterest_ai_atomic_write($public,$filename,$bytes,0644);
     try {
@@ -198,6 +201,57 @@ function pinterest_ai_generate(array $settings,string $theme,string $subject,str
         throw $ex;
     }
     return ['row'=>$record,'remaining'=>$remaining];
+}
+
+// A mockup is a local composition of the original artwork and a room photo.
+// Reusing the same deterministic record prevents duplicate mockups and charges.
+function pinterest_ai_save_mockup(array $settings,string $source,array $upload): array {
+    if (!preg_match('/^[a-f0-9]{32}$/D',$source)) throw new DomainException('Invalid source artwork.');
+    $private=$settings['dir'];
+    $public=config()['public_upload_dir'];
+    $srcPath=$private.'/'.$source.'.json';
+    if (!is_file($srcPath) || !is_file($public.'/'.$source.'.jpg')) throw new DomainException('Source artwork is missing.');
+    $art=json_decode((string)file_get_contents($srcPath),true);
+    if (!is_array($art) || ($art['variant']??'')!=='artwork' || ($art['id']??'')!==$source) throw new DomainException('Choose a standalone generated artwork.');
+    $id=substr(hash('sha256','sophia-living-room-mockup-v1:'.$source),0,32);
+    $filename=$id.'.jpg';
+    $recordPath=$private.'/'.$id.'.json';
+    $lock=fopen($private.'/.mockup.lock','c');
+    if (!$lock) throw new DomainException('Mockup storage is unavailable.');
+    try {
+        if (!flock($lock,LOCK_EX)) throw new DomainException('Could not lock mockup storage.');
+        if (is_file($recordPath) && is_file($public.'/'.$filename)) {
+            $existing=json_decode((string)file_get_contents($recordPath),true);
+            if (is_array($existing) && ($existing['pair_id']??'')===$source) return $existing;
+        }
+        $tmp=$upload['tmp_name']??'';
+        if (($upload['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK || !is_string($tmp) || !is_uploaded_file($tmp)
+            || filesize($tmp)>5*1024*1024) throw new DomainException('Upload a valid mockup JPEG up to 5 MB.');
+        $info=@getimagesize($tmp);
+        if (!$info || ($info['mime']??'')!=='image/jpeg' || $info[0]!==1024 || $info[1]!==1536) throw new DomainException('The mockup must be a 1024 × 1536 JPEG.');
+        $bytes=file_get_contents($tmp);
+        if ($bytes===false) throw new DomainException('Could not read mockup.');
+        $subject=$art['subject'];
+        $focus=($art['focus']??'')==='living-room-decor'?'living-room-decor':'living-room';
+        $seo=pinterest_ai_focuses()[$focus];
+        $style=pinterest_ai_themes()[$art['theme']];
+        $suffix=' | '.$seo['title'];
+        $record=[
+            'id'=>$id,'pair_id'=>$source,'variant'=>'mockup','subject'=>$subject,'theme'=>$art['theme'],'focus'=>$focus,
+            'image'=>site_url('/uploads/blog/'.$filename),'media'=>site_url('/uploads/blog/'.$filename),
+            'title'=>mb_substr($subject,0,100-mb_strlen($suffix)).$suffix,
+            'board'=>'Living Room Wall Art',
+            'description'=>'Style your living room with framed art featuring '.$subject.'. Explore warm, inviting wall art and decorating ideas at Sophia Art House.',
+            'link'=>pinterest_ai_link($art['link']),
+            'keywords'=>implode(', ',array_unique([$seo['keyword'],$subject,$style['keywords'],'wall art prints','framed wall art','living room decor'])),
+            'kind'=>'Mockup','created_at'=>gmdate('c'),
+        ];
+        pinterest_ai_atomic_write($public,$filename,$bytes,0644);
+        try {
+            pinterest_ai_atomic_write($private,$id.'.json',json_encode($record,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),0640);
+        } catch (Throwable $ex) { @unlink($public.'/'.$filename); throw $ex; }
+        return $record;
+    } finally { flock($lock,LOCK_UN); fclose($lock); }
 }
 
 function pinterest_ai_gallery(?array $settings): array {
@@ -215,7 +269,7 @@ function pinterest_ai_gallery(?array $settings): array {
             $name=substr(basename($file),0,32).'.jpg';
             if (!is_file(config()['public_upload_dir'].'/'.$name) || !is_array($r) || !isset($r['title'],$r['board'],$r['description'],$r['link'],$r['keywords'])) continue;
             $r['image']=$r['media']=site_url('/uploads/blog/'.$name);
-            $r['kind']='AI artwork';
+            $r['kind']=($r['variant']??'')==='mockup'?'Mockup':'Artwork';
             $rows[]=$r;
         } catch (Throwable $ex) { continue; }
     }
