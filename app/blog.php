@@ -52,15 +52,16 @@ function blog_content_images(string $body): array {
     }
     return $images;
 }
-function render_blog_image(array $img): string {
+function render_blog_image(array $img, ?string $downloadAnchor=null): string {
     $path=$img['path']; $alt=$img['alt'];
     $size=@getimagesize(dirname(__DIR__).'/dist'.$path);
     $dimensions=$size?' width="'.(int)$size[0].'" height="'.(int)$size[1].'"':'';
     $html='<figure class="sa-article-figure"><img src="'.e($path).'" alt="'.e($alt).'"'.$dimensions.' loading="lazy" decoding="async">';
-    if ($img['download']) $html.='<figcaption><a class="sa-button" href="'.e($path).'" download aria-label="'.e('Download free coloring page: '.$alt).'">Download free coloring page</a></figcaption>';
+    if ($downloadAnchor!==null) $html.='<figcaption><a class="sa-button sa-pack-download" href="#'.e($downloadAnchor).'" aria-label="'.e('Download the free set: '.$alt).'">Download</a></figcaption>';
+    elseif ($img['download']) $html.='<figcaption><a class="sa-button" href="'.e($path).'" download aria-label="'.e('Download free coloring page: '.$alt).'">Download free coloring page</a></figcaption>';
     return $html.'</figure>';
 }
-function render_blog_content(string $body): string {
+function render_blog_content(string $body, ?string $downloadAnchor=null): string {
     // Minimal safe editor syntax: headings, paragraphs, bullets and bold. HTML is never executed.
     $lines=preg_split('/\r\n|\r|\n/',$body);
     $out='';$para=[];$list=false;
@@ -73,7 +74,7 @@ function render_blog_content(string $body): string {
     };
     $flush=static function()use(&$para,&$out,$format):void{if($para){$out.='<p class="sa-article-line">'.$format(implode("\n",$para)).'</p>';$para=[];}};
     foreach($lines as $line){
-        if($img=blog_inline_image($line)){$flush();if($list){$out.='</ul>';$list=false;}$out.=render_blog_image($img);}
+        if($img=blog_inline_image($line)){$flush();if($list){$out.='</ul>';$list=false;}$out.=render_blog_image($img,$downloadAnchor);}
         elseif(preg_match('/^(#{2,3})\s+(.+)$/',$line,$m)){$flush();if($list){$out.='</ul>';$list=false;}$tag=strlen($m[1])===2?'h2':'h3';$out.='<'.$tag.'>'.$format($m[2]).'</'.$tag.'>';}
         elseif(preg_match('/^[-*]\s+(.+)$/',$line,$m)){$flush();if(!$list){$out.='<ul>';$list=true;}$out.='<li>'.$format($m[1]).'</li>';}
         elseif(trim($line)===''){$flush();if($list){$out.='</ul>';$list=false;}}

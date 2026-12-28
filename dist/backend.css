@@ -6,3 +6,6 @@
 
 /* Free printable collection email sign-up */
 .sa-free-pack{background:#f4eee6;border:1px solid #ded1c1;border-radius:4px;padding:clamp(24px,5vw,40px);margin:0 0 36px;text-align:left;color:#29332b}.sa-free-pack h2{font:normal clamp(24px,4vw,34px)/1.2 Georgia,serif;margin:0 0 12px}.sa-free-pack p{margin:0 0 20px;line-height:1.55}.sa-free-pack form{margin:0}.sa-free-pack .sa-field{margin-bottom:14px}.sa-free-pack input[type=email]{padding:13px 12px;min-height:46px;font-size:16px}.sa-pack-consent{display:flex;align-items:flex-start;gap:10px;margin:0 0 18px;font-size:13px;line-height:1.45}.sa-pack-consent input{flex:0 0 auto;width:16px;height:16px;margin:3px 0 0}.sa-free-pack .sa-button{background:#384f3b;border-color:#384f3b;color:white;min-height:48px;font-weight:600;white-space:normal}.sa-free-pack button:disabled{opacity:.55;cursor:not-allowed}.sa-free-pack .sa-pack-privacy,.sa-free-pack .sa-pack-pending{font-size:12px;margin:12px 0 0}.sa-free-pack a{color:#344d3a;text-decoration:underline}
+
+/* Bring visitors back to the pack signup from each coloring page. */
+#free-valentine-pack{scroll-margin-top:112px}.sa-article-figure .sa-pack-download{min-width:180px}@media(prefers-reduced-motion:no-preference){html:has(#free-valentine-pack){scroll-behavior:smooth}}
