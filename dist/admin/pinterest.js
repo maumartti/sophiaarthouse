@@ -97,7 +97,7 @@
     }
     function setBusy(value) {
         busy = value;
-        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-ai-theme,#pin-ai-quality,#pin-ai-link,#pin-ai-subjects,#pin-ai-suggest,#pin-ai-generate,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
+        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-ai-theme,#pin-ai-quality,#pin-ai-focus,#pin-ai-link,#pin-ai-subjects,#pin-ai-suggest,#pin-ai-generate,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
         if (!value) refresh();
     }
     function element(tag, className, content) {
@@ -250,7 +250,7 @@
     $('pin-ai-generate').addEventListener('click',async()=>{
         if(busy||!ai.enabled)return;
         const subjects=$('pin-ai-subjects').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-        const theme=$('pin-ai-theme').value, quality=$('pin-ai-quality').value;
+        const theme=$('pin-ai-theme').value, quality=$('pin-ai-quality').value, focus=$('pin-ai-focus').value;
         const link=$('pin-ai-link').value.trim();
         if(!subjects.length||subjects.length>7) return aiStatus('Enter 1–7 subjects, one per line.',true);
         if(subjects.some(s=>[...s].length<3||[...s].length>110||/^[=+\-@]/.test(s)) || new Set(subjects.map(s=>s.toLowerCase())).size!==subjects.length) return aiStatus('Use distinct subjects between 3 and 110 characters.',true);
@@ -266,7 +266,7 @@
                 aiStatus('Generating '+(count+1)+' of '+subjects.length+': '+subject+'…');
                 const body=new FormData();
                 body.append('csrf',cfg.csrf);body.append('action','generate_image');body.append('theme',theme);
-                body.append('subject',subject);body.append('quality',quality);body.append('link',link);
+                body.append('subject',subject);body.append('quality',quality);body.append('link',link);body.append('focus',focus);
                 const response=await fetch('/admin/pinterest.php',{method:'POST',body,credentials:'same-origin'});
                 let data;
                 try { data=await response.json(); }
