@@ -1,0 +1,202 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/bootstrap.php';
+
+const PINTEREST_AI_MODEL = 'gpt-image-2.6-flare';
+
+function pinterest_ai_themes(): array {
+    return [
+        'botanical' => ['board'=>'Vintage Botanical Prints','style'=>'vintage botanical plate, fine ink, natural pigments and warm ivory paper','keywords'=>'vintage botanical prints, botanical illustration, botanical wall art'],
+        'floral' => ['board'=>'Vintage Floral Art','style'=>'elegant floral watercolour and hand-painted antique-inspired paper texture','keywords'=>'vintage floral art, flower painting, floral wall decor'],
+        'landscape' => ['board'=>'Landscape Art Prints','style'=>'atmospheric painterly landscape, soft natural light and subtle brushwork','keywords'=>'landscape art, nature painting, vintage landscape print'],
+        'storybook' => ['board'=>'Cottagecore Art Inspiration','style'=>'whimsical original storybook illustration, muted natural palette and richly textured watercolour','keywords'=>'cottagecore art, storybook illustration, whimsical art'],
+        'still-life' => ['board'=>'Vintage Still Life Art','style'=>'refined vintage-inspired still life with nuanced painterly light and natural textures','keywords'=>'still life art, vintage painting, kitchen wall art'],
+        'abstract' => ['board'=>'Abstract Art Prints','style'=>'original abstract composition with organic forms, balanced visual rhythm and gentle contemporary colours','keywords'=>'abstract wall art, modern art, neutral decor'],
+        'minimalist' => ['board'=>'Minimalist Art Prints','style'=>'minimalist fine-art illustration with generous negative space, refined lines and warm neutral tones','keywords'=>'minimalist art, minimal wall decor, simple illustration'],
+    ];
+}
+
+function pinterest_ai_settings(): ?array {
+    $path = '/etc/sophiaarthouse/pinterest-ai.php';
+    if (!is_file($path) || !is_readable($path)) return null;
+    $c = require $path;
+    if (!is_array($c) || !is_string($c['api_key'] ?? null) || strlen(trim($c['api_key'])) < 20) return null;
+    $key = trim($c['api_key']);
+    if (strlen($key)>512 || preg_match('/[\x00-\x20\x7f]/', $key)) return null;
+    return [
+        'key'=>$key,
+        'limit'=>max(1,min(196,(int)($c['daily_limit'] ?? 7))),
+        'dir'=>'/var/lib/sophiaarthouse/pinterest-ai',
+    ];
+}
+
+function pinterest_ai_day(): array {
+    $now = new DateTimeImmutable('now',new DateTimeZone('America/Cancun'));
+    $day = $now->format('Y-m-d');
+    return [
+        'bucket'=>hash('sha256','pinterest-ai-generation:'.$day),
+        'expires'=>$now->modify('tomorrow')->setTime(0,0)->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
+    ];
+}
+
+function pinterest_ai_used(): int {
+    return (int)q('SELECT hits FROM rate_limits WHERE bucket=?',[pinterest_ai_day()['bucket']])->fetchColumn();
+}
+
+// Reserve a billable attempt atomically, across all admin sessions. Failed or
+// timed-out requests count too: the provider may already have incurred a cost.
+function pinterest_ai_reserve(int $limit): int {
+    $day=pinterest_ai_day();
+    $pdo=db();
+    $pdo->beginTransaction();
+    try {
+        q('INSERT INTO rate_limits (bucket,hits,expires_at) VALUES (?,0,?) ON DUPLICATE KEY UPDATE bucket=bucket',[$day['bucket'],$day['expires']]);
+        $hits=(int)q('SELECT hits FROM rate_limits WHERE bucket=? FOR UPDATE',[$day['bucket']])->fetchColumn();
+        if ($hits >= $limit) throw new DomainException('Daily AI generation limit reached. Try tomorrow or intentionally raise the private configuration limit.');
+        q('UPDATE rate_limits SET hits=hits+1 WHERE bucket=?',[$day['bucket']]);
+        $pdo->commit();
+        return $limit-$hits-1;
+    } catch (Throwable $ex) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $ex;
+    }
+}
+
+function pinterest_ai_link(string $link): string {
+    $link=trim($link);
+    $base=parse_url(site_url('/'));
+    $parts=parse_url($link);
+    if (strlen($link)>1500 || !$parts || !$base || ($parts['scheme']??'')!=='https'
+        || strtolower($parts['host']??'')!==strtolower($base['host']??'')
+        || ($parts['port']??443)!==($base['port']??443)
+        || isset($parts['user']) || isset($parts['pass'])
+        || preg_match('~^/(?:admin|account|private-downloads)(?:/|$)~i',$parts['path']??'/')
+        || preg_match('/[\x00-\x20\x7f]/',$link)) {
+        throw new DomainException('Use a public HTTPS destination on Sophia Art House.');
+    }
+    return $link;
+}
+
+// Separate request construction and image validation make it possible to test
+// without sending a billable API request.
+function pinterest_ai_payload(string $theme, string $subject, string $quality): array {
+    $themes=pinterest_ai_themes();
+    if (!isset($themes[$theme])) throw new DomainException('Choose an art theme.');
+    $subject=trim($subject);
+    if (mb_strlen($subject)<3 || mb_strlen($subject)>110 || preg_match('/[\x00-\x1f\x7f]/',$subject)
+        || preg_match('/^[=+\-@]/',$subject)) throw new DomainException('Enter one subject, 3–110 characters, per image.');
+    if (!in_array($quality,['low','medium','high'],true)) throw new DomainException('Invalid image quality.');
+    return [
+        'model'=>PINTEREST_AI_MODEL,
+        'prompt'=>'Create a new original illustration for Sophia Art House. Subject: '.$subject.'. Art direction: '.$themes[$theme]['style'].'. Vertical 2:3 composition, beautiful fine-art details, strong composition and a visually compelling focal point, designed for art and home-decor inspiration. No text, signatures, logos, branding, watermarks, borders or existing copyrighted characters. Do not copy existing artworks; create an independent original composition.',
+        'n'=>1, 'size'=>'1024x1536', 'quality'=>$quality,
+        'output_format'=>'jpeg','output_compression'=>88,
+    ];
+}
+
+function pinterest_ai_decode(array $response): string {
+    $encoded=$response['data'][0]['b64_json']??null;
+    if (!is_string($encoded) || strlen($encoded)>8*1024*1024) throw new DomainException('The image API did not return a usable JPEG.');
+    $bytes=base64_decode($encoded,true);
+    if ($bytes===false || strlen($bytes)>5*1024*1024) throw new DomainException('The generated image exceeds the upload limit.');
+    $info=@getimagesizefromstring($bytes);
+    if (!$info || ($info['mime']??'')!=='image/jpeg' || $info[0]!==1024 || $info[1]!==1536) {
+        throw new DomainException('The image API returned an unexpected file format or size.');
+    }
+    return $bytes;
+}
+
+function pinterest_ai_request(array $settings,array $payload): string {
+    if (!function_exists('curl_init')) throw new DomainException('Install the PHP cURL extension before generating images.');
+    $ch=curl_init('https://api.openai.com/v1/images/generations');
+    curl_setopt_array($ch,[
+        CURLOPT_RETURNTRANSFER=>true, CURLOPT_POST=>true,
+        CURLOPT_POSTFIELDS=>json_encode($payload,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),
+        CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$settings['key'],'Content-Type: application/json'],
+        CURLOPT_CONNECTTIMEOUT=>10, CURLOPT_TIMEOUT=>125, CURLOPT_FOLLOWLOCATION=>false,
+        CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
+    ]);
+    $body=curl_exec($ch);
+    $code=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($body===false || $code!==200) {
+        // Do not log the API key, prompt or untrusted provider response body.
+        error_log('Sophia Pinterest image API HTTP status: '.$code);
+        if ($code===401 || $code===403) throw new DomainException('OpenAI rejected the API credentials or model access. Check your API project.');
+        if ($code===429) throw new DomainException('OpenAI API limit or billing quota reached. Check your API project.');
+        if ($code===400) throw new DomainException('OpenAI rejected this image request. Review the subject and model access.');
+        throw new DomainException('Image generation did not finish successfully. Check the private gallery before retrying; the API may have billed this attempt.');
+    }
+    if (!is_string($body) || strlen($body)>9*1024*1024) throw new DomainException('Image API response too large.');
+    $data=json_decode($body,true);
+    if (!is_array($data)) throw new DomainException('Image API returned an invalid response.');
+    return pinterest_ai_decode($data);
+}
+
+function pinterest_ai_atomic_write(string $dir,string $name,string $contents,int $mode): void {
+    $tmp=tempnam($dir,'.pinterest-');
+    if ($tmp===false) throw new DomainException('Unable to create the generated image file.');
+    try {
+        if (file_put_contents($tmp,$contents,LOCK_EX)!==strlen($contents) || !chmod($tmp,$mode) || !rename($tmp,$dir.'/'.$name)) {
+            throw new DomainException('Could not save generated artwork.');
+        }
+    } finally { if (is_file($tmp)) @unlink($tmp); }
+}
+
+function pinterest_ai_generate(array $settings,string $theme,string $subject,string $quality,string $link): array {
+    $payload=pinterest_ai_payload($theme,$subject,$quality);
+    $link=pinterest_ai_link($link);
+    $public=config()['public_upload_dir'];
+    $private=$settings['dir'];
+    // Validate storage before spending any money on the external API.
+    if (!is_dir($private)||!is_writable($private)||!is_dir($public)||!is_writable($public))
+        throw new DomainException('The image storage directory is not writable. Run the Pinterest AI configuration script.');
+    if (!function_exists('curl_init')) throw new DomainException('Install the PHP cURL extension.');
+    if (function_exists('set_time_limit')) @set_time_limit(150);
+    $remaining=pinterest_ai_reserve($settings['limit']);
+    // Never retry automatically; a lost response may still have incurred a charge.
+    $bytes=pinterest_ai_request($settings,$payload);
+    $id=bin2hex(random_bytes(16));
+    $filename=$id.'.jpg';
+    $path='/uploads/blog/'.$filename;
+    $style=pinterest_ai_themes()[$theme];
+    $subject=trim($subject);
+    $record=[
+        'image'=>site_url($path), 'media'=>site_url($path),
+        'title'=>mb_substr($subject.' | '.$style['board'],0,100),
+        'board'=>$style['board'],
+        'description'=>'Original AI-assisted art inspiration: '.$subject.'. Explore more visual ideas and art collections from Sophia Art House.',
+        'link'=>$link,'keywords'=>$subject.', '.$style['keywords'].', art inspiration',
+        'kind'=>'AI artwork','created_at'=>gmdate('c'),
+    ];
+    pinterest_ai_atomic_write($public,$filename,$bytes,0644);
+    try {
+        pinterest_ai_atomic_write($private,$id.'.json',json_encode($record,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),0640);
+    } catch (Throwable $ex) {
+        @unlink($public.'/'.$filename);
+        throw $ex;
+    }
+    return ['row'=>$record,'remaining'=>$remaining];
+}
+
+function pinterest_ai_gallery(?array $settings): array {
+    // Gallery records remain outside the public document root. They include
+    // only public marketing metadata, never credentials or full API responses.
+    $dir=$settings['dir']??'/var/lib/sophiaarthouse/pinterest-ai';
+    if (!is_dir($dir)||!is_readable($dir)) return [];
+    $paths=glob($dir.'/*.json')?:[];
+    usort($paths,static fn($a,$b)=>(@filemtime($b)?:0)<=>(@filemtime($a)?:0));
+    $rows=[];
+    foreach (array_slice($paths,0,300) as $file) {
+        if (!preg_match('/^[a-f0-9]{32}\.json$/D',basename($file))) continue;
+        try {
+            $r=json_decode((string)file_get_contents($file),true,32,JSON_THROW_ON_ERROR);
+            $name=substr(basename($file),0,32).'.jpg';
+            if (!is_file(config()['public_upload_dir'].'/'.$name) || !is_array($r) || !isset($r['title'],$r['board'],$r['description'],$r['link'],$r['keywords'])) continue;
+            $r['image']=$r['media']=site_url('/uploads/blog/'.$name);
+            $r['kind']='AI artwork';
+            $rows[]=$r;
+        } catch (Throwable $ex) { continue; }
+    }
+    return $rows;
+}
