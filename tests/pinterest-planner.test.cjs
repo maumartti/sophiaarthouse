@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { HEADERS, DAILY, MAX, slot, prepare, makeCsv, ownUrl } = require('../dist/admin/pinterest.js');
+const { HEADERS, DAILY, MAX, slot, schedulePlan, prepare, makeCsv, ownUrl } = require('../dist/admin/pinterest.js');
 const base='https://sophiaarthouse.com/';
 const start='2026-12-28';
 const first={image:base+'assets/prints/rose.webp',media:base+'uploads/blog/rose.jpg',title:'Rose "study"',board:'Vintage Botanical Prints',description:'Flower, vintage art',link:base+'art/rose/',keywords:'vintage, botanical'};
@@ -28,3 +28,16 @@ assert.equal(new Set(schedule.map(r=>r[6])).size,196);
 assert.throws(()=>makeCsv([...batch,first],start,base,start),/196/);
 assert.throws(()=>slot('2026-02-30',0),/valid start date/);
 console.log('Pinterest planner tests passed: seven daily, 196 per 28 days, UTC timestamps, CSV and URL safety.');
+
+const pairs=batch.map((r,i)=>({...r,pair_id:String(Math.floor(i/2)),variant:i%2?'mockup':'artwork'}));
+const pairSchedule=schedulePlan(pairs);
+assert.equal(pairSchedule.days,28);
+assert.equal(new Set(pairSchedule.slots).size,196);
+for(let i=0;i<196;i+=2)assert.notEqual(Math.floor(pairSchedule.slots[i]/7),Math.floor(pairSchedule.slots[i+1]/7));
+assert.equal(schedulePlan(pairs.slice(0,2)).days,2);
+for(let n=1;n<=196;n++){
+  const p=schedulePlan(pairs.slice(0,n));
+  assert.equal(new Set(p.slots).size,n);
+  assert.ok(p.slots.every(i=>i<196));
+}
+console.log('Paired artwork and mockup schedule tests passed.');
