@@ -567,6 +567,23 @@
       "format": "digital-preview",
       "width": 640,
       "height": 960
+    },
+    {
+      "slug": "vintage-sunflower-botanical-print",
+      "name": "Sunflower – Vintage Botanical Print",
+      "price": 0,
+      "categories": [
+        "vintage-botanical-prints",
+        "botanical-art-prints",
+        "vintage-art-prints"
+      ],
+      "description": "A golden sunflower (Helianthus annuus) with richly detailed petals, olive-green leaves, a visiting bee and studies of florets, seeds and the flower head. Flowing handwritten-style annotations and ivory paper evoke an antique natural history notebook.",
+      "palette": "Gold · Olive · Ivory",
+      "style": "Botanical",
+      "aspect": "portrait",
+      "format": "digital-preview",
+      "width": 640,
+      "height": 960
     }
   ]
 }
