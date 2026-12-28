@@ -114,7 +114,7 @@ try {
         $titles=['register'=>'Create an account','forgot'=>'Reset your password','resend'=>'Resend confirmation','verify'=>'Confirm email','reset'=>'Choose a new password','login'=>'Welcome back'];
         if(!isset($titles[$view]))$view='login';
         echo '<h1>'.e($titles[$view]).'</h1>';
-        if(in_array($view,['register','login'],true)&&google_ready()){
+        if(in_array($view,['register','login'],true)){
             echo '<form method="post" action="/account/">'.csrf_field().'<input type="hidden" name="action" value="google"><input type="hidden" name="next" value="'.e($next).'"><button class="sa-button sa-google"><span class="sa-g">G</span> Continue with Google</button></form><div class="sa-divider"></div>';
         }
         echo '<form method="post" action="/account/?view='.e($view).'">'.csrf_field().'<input type="hidden" name="action" value="'.e($view).'"><input type="hidden" name="next" value="'.e($next).'"><input type="hidden" name="lang" value="'.e($lang).'">';
