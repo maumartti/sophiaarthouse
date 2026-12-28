@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { HEADERS, DAILY, MAX, slot, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, ownUrl, generateSubjects, subjectLines, mockupRooms, pinsPerArtwork } = require('../dist/admin/pinterest.js');
+const { generationState, HEADERS, DAILY, MAX, slot, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, ownUrl, generateSubjects, subjectLines, mockupRooms, pinsPerArtwork } = require('../dist/admin/pinterest.js');
 const base='https://sophiaarthouse.com/';
 const start='2026-12-28';
 const first={image:base+'assets/prints/rose.webp',media:base+'uploads/blog/rose.jpg',title:'Rose "study"',board:'Vintage Botanical Prints',description:'Flower, vintage art',link:base+'art/rose/',keywords:'vintage, botanical'};
@@ -66,14 +66,14 @@ assert.equal(generateSubjects('auto',auto,[],()=>0.5).filter(x=>auto.includes(x)
 console.log('Subject generator tests passed for all themes and automatic selection, without duplicate ideas.');
 
 const morning=Date.parse('2026-12-28T12:15:00Z'); // 07:15 Cancún.
-const today=scheduleContext(start,start,morning);
+const today=scheduleContext(start,start,morning,5);
 assert.equal(planSlot(today,0).local,'2026-12-28 12:15');
 assert.equal(planSlot(today,0).utc,'2026-12-28T17:15:00');
 assert.ok(today.firstSlots.slice(1).every(s=>s.local>'2026-12-28 13:15'));
-const late=scheduleContext(start,start,Date.parse('2026-12-29T02:30:00Z'));
+const late=scheduleContext(start,start,Date.parse('2026-12-29T02:30:00Z'),5);
 assert.equal(planSlot(late,0).local,'2026-12-29 02:30');
 assert.equal(localDay(morning),start);
-const ten=prepare(batch.slice(0,10),start,base,start,true,morning);
+const ten=prepare(batch.slice(0,10),start,base,start,true,morning,5);
 assert.equal(ten.length,10);
 assert.ok(ten.every(r=>r[6]>='2026-12-28T17:15:00'));
 const pairedToday=prepare(pairs.slice(0,14),start,base,start,true,morning);
@@ -95,3 +95,24 @@ for(let i=0;i<195;i+=3)assert.equal(new Set(triplePlan.slots.slice(i,i+3).map(j=
 const three=prepare(triple.slice(0,3),start,base,start,true,morning);
 assert.equal(three.length,3);
 console.log('Room selection, three Pins per artwork and distinct posting days passed.');
+
+assert.deepEqual(generationState(7,14,0,true,false),{enabled:true,message:''});
+assert.deepEqual(generationState(7,14,70,true,false),{enabled:true,message:''});
+assert.equal(generationState(7,14,190,true,false).enabled,false);
+assert.match(generationState(7,14,190,true,false).message,/Export and clear/);
+assert.equal(generationState(8,8,0,true,false).enabled,false);
+assert.equal(generationState(7,7,0,false,false).enabled,false);
+assert.equal(generationState(7,7,0,true,true).enabled,false);
+console.log('Generation has no daily quota; per-run and CSV capacity checks remain.');
+
+const todayMinimum=scheduleContext(start,start,morning);
+assert.equal(planSlot(todayMinimum,0).local,'2026-12-28 10:15');
+assert.equal(planSlot(todayMinimum,0).utc,'2026-12-28T15:15:00');
+assert.equal(planSlot(scheduleContext(start,start,morning,8),0).local,'2026-12-28 15:15');
+assert.equal(planSlot(scheduleContext(start,start,Date.parse('2026-12-29T03:30:00Z'),3),0).local,'2026-12-29 01:30');
+assert.throws(()=>scheduleContext(start,start,morning,2),/3–24 hours/);
+assert.throws(()=>scheduleContext(start,start,morning,25),/3–24 hours/);
+assert.equal(planSlot(scheduleContext('2026-12-29',start,morning,8),0).local,'2026-12-29 08:00');
+assert.equal(prepare(batch.slice(0,1),start,base,start,true,morning,3)[0][6],'2026-12-28T15:15:00');
+assert.match(makeCsv(batch.slice(0,1),start,base,start,morning,8),/2026-12-28T20:15:00/);
+console.log('Selectable 3–24 hour delay, UTC CSV, future dates and midnight rollover passed.');
