@@ -24,6 +24,10 @@ try {
                 session_write_close();
                 ignore_user_abort(true);
                 echo json_encode(pinterest_ai_generate($ai,$_POST['theme'],$_POST['subject'],$_POST['quality'],$_POST['link'],$_POST['focus']),JSON_THROW_ON_ERROR);
+            } elseif ($action === 'save_mockup') {
+                if (!$ai) throw new DomainException('Configure image storage first.');
+                if (!is_string($_POST['source']??null)) throw new DomainException('Invalid source artwork.');
+                echo json_encode(['row'=>pinterest_ai_save_mockup($ai,$_POST['source'],$_FILES['image']??[])],JSON_THROW_ON_ERROR);
             } elseif ($action === 'upload_image') {
                 $path = store_cover($_FILES['image'] ?? []);
                 if (!$path || !preg_match('~^/uploads/blog/[a-f0-9]{32}\.(?:jpg|png)$~D', $path)) {
@@ -95,7 +99,7 @@ try {
     <div class="sa-grid pin-stats">
         <div class="sa-stat">Pins per day<strong>7</strong></div>
         <div class="sa-stat">Ready in this batch<strong id="pin-count">0 / 196</strong></div>
-        <div class="sa-stat">Days covered<strong id="pin-days">0</strong></div>
+        <div class="sa-stat">Days scheduled<strong id="pin-days">0</strong></div>
         <div class="sa-stat">Schedule<strong id="pin-range">—</strong></div>
     </div>
     <section class="sa-card pin-controls">
@@ -113,7 +117,7 @@ try {
             <h2>AI artwork generator</h2>
             <span id="pin-ai-usage" class="pin-note"><?= $ai ? e($remaining.' / '.$ai['limit'].' generation attempts remaining today') : 'API not configured' ?></span>
         </div>
-        <p>Create original vertical 1024 × 1536 illustrations in batches of up to seven. Generated JPEGs are saved in your image library and added to the draft with English titles, descriptions and tags.</p>
+        <p>Create up to seven original vertical artworks at a time. Add the artwork, a living-room mockup, or both. Mockups reuse the same artwork without another paid image request.</p>
         <?php if (!$ai): ?>
         <div class="sa-message">To activate generation, run <code>sudo php8.3 bin/configure-pinterest-ai.php</code> on the server with your OpenAI API key, then reload this page.</div>
         <?php endif; ?>
@@ -124,6 +128,7 @@ try {
                 <?php endforeach; ?>
             </select></label>
             <label class="sa-field">Image quality<select id="pin-ai-quality"><option value="low">Low (economy)</option><option value="medium" selected>Medium</option><option value="high">High (higher cost)</option></select></label>
+            <label class="sa-field pin-wide">Pin versions<select id="pin-ai-mode"><option value="both" selected>Artwork + mockup (2 Pins per creation)</option><option value="artwork">Artwork only</option><option value="mockup">Mockup only</option></select></label>
             <label class="sa-field pin-wide">Pinterest search focus (search estimates supplied by Sophia Art House)<select id="pin-ai-focus">
                 <?php foreach (pinterest_ai_focuses() as $value=>$seo): ?>
                 <option value="<?=e($value)?>" <?= $value==='prints'?'selected':'' ?>><?=e($seo['keyword'].' · '.$seo['volume'])?></option>
@@ -136,7 +141,7 @@ try {
             <button type="button" id="pin-ai-suggest" class="sa-button secondary">Suggest seven subjects</button>
             <button type="button" id="pin-ai-generate" class="sa-button" <?= !$ai || !$remaining ? 'disabled' : '' ?>>Generate and add to batch</button>
         </div>
-        <p class="pin-note">Generation uses the OpenAI API and is billed separately. Nothing is generated until you confirm. Failed or timed-out requests count toward the daily safety limit; review the image library before retrying.</p>
+        <p class="pin-note">Each artwork uses one paid OpenAI request. The mockup is free and uses a living-room template. Room-related search terms are used only for relevant Pins. Paired Pins are scheduled on different days. Nothing is generated until you confirm. Failed or timed-out requests count toward the daily safety limit; review the image library before retrying.</p>
         <p id="pin-ai-status" class="pin-status" role="status" aria-live="polite"></p>
     </section>
     <section class="sa-card">
@@ -162,7 +167,8 @@ try {
         <div id="pin-queue"></div>
     </section>
     <script type="application/json" id="pin-config"><?=json_encode($config, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR)?></script>
-    <script src="/admin/pinterest.js?v=3" defer></script>
+    <script src="/admin/pinterest-mockup-template.js?v=1" defer></script>
+    <script src="/admin/pinterest.js?v=4" defer></script>
     <?php
     page_end();
 } catch (Throwable $ex) {
