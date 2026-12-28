@@ -16,14 +16,14 @@ try {
             $action = $_POST['action'] ?? '';
             if ($action === 'generate_image') {
                 if (!$ai) throw new DomainException('Configure the OpenAI API key on the server first.');
-                foreach (['theme','subject','quality','link'] as $field) {
+                foreach (['theme','subject','quality','link','focus'] as $field) {
                     if (!is_string($_POST[$field] ?? null)) throw new DomainException('Invalid generation parameters.');
                 }
                 // Release the session lock during the slow API call; the SQL
                 // quota reservation still prevents concurrent overspending.
                 session_write_close();
                 ignore_user_abort(true);
-                echo json_encode(pinterest_ai_generate($ai,$_POST['theme'],$_POST['subject'],$_POST['quality'],$_POST['link']),JSON_THROW_ON_ERROR);
+                echo json_encode(pinterest_ai_generate($ai,$_POST['theme'],$_POST['subject'],$_POST['quality'],$_POST['link'],$_POST['focus']),JSON_THROW_ON_ERROR);
             } elseif ($action === 'upload_image') {
                 $path = store_cover($_FILES['image'] ?? []);
                 if (!$path || !preg_match('~^/uploads/blog/[a-f0-9]{32}\.(?:jpg|png)$~D', $path)) {
@@ -54,7 +54,7 @@ try {
             'board' => $board,
             'description' => $product['description'],
             'link' => site_url('/art/'.$slug.'/'),
-            'keywords' => $board.', '.$product['style'].', wall art, art inspiration',
+            'keywords' => $board.', '.$product['style'].', wall art, wall art prints, art inspiration',
             'kind' => 'Artwork',
         ];
     }
@@ -124,6 +124,11 @@ try {
                 <?php endforeach; ?>
             </select></label>
             <label class="sa-field">Image quality<select id="pin-ai-quality"><option value="low">Low (economy)</option><option value="medium" selected>Medium</option><option value="high">High (higher cost)</option></select></label>
+            <label class="sa-field pin-wide">Pinterest search focus (search estimates supplied by Sophia Art House)<select id="pin-ai-focus">
+                <?php foreach (pinterest_ai_focuses() as $value=>$seo): ?>
+                <option value="<?=e($value)?>" <?= $value==='prints'?'selected':'' ?>><?=e($seo['keyword'].' · '.$seo['volume'])?></option>
+                <?php endforeach; ?>
+            </select></label>
             <label class="sa-field pin-wide">Destination URL<input id="pin-ai-link" type="url" value="<?=e(site_url('/'))?>"></label>
             <label class="sa-field pin-wide">Subjects (one per line, up to seven)<textarea id="pin-ai-subjects" rows="7" placeholder="Wild roses and fern leaves&#10;A sprig of lavender on ivory paper"></textarea></label>
         </div>
@@ -157,7 +162,7 @@ try {
         <div id="pin-queue"></div>
     </section>
     <script type="application/json" id="pin-config"><?=json_encode($config, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR)?></script>
-    <script src="/admin/pinterest.js?v=2" defer></script>
+    <script src="/admin/pinterest.js?v=3" defer></script>
     <?php
     page_end();
 } catch (Throwable $ex) {
