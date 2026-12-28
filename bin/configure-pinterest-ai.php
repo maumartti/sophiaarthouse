@@ -31,7 +31,7 @@ try {
     if (!is_dir(dirname($path)) || !is_writable(dirname($path))) throw new RuntimeException('Run with sudo after installing the Sophia backend.');
     repair_pinterest_storage($dir);
     if (($argv[1]??'')==='--repair-storage') {
-        fwrite(STDOUT,"Permissions repaired. Existing API key and daily limit unchanged.".PHP_EOL);
+        fwrite(STDOUT,"Permissions repaired. Existing API key unchanged.".PHP_EOL);
         exit(0);
     }
     if (is_file($path)) {
@@ -43,17 +43,12 @@ try {
     try { $key=trim((string)fgets(STDIN)); }
     finally { system('stty echo'); fwrite(STDOUT,PHP_EOL); }
     if (strlen($key)<20 || strlen($key)>512 || preg_match('/[\x00-\x20\x7f]/',$key)) throw new RuntimeException('Invalid API key format.');
-    fwrite(STDOUT,"Maximum image requests per day [7]: ");
-    $input=trim((string)fgets(STDIN));
-    if ($input!=='' && !preg_match('/^[0-9]{1,3}$/D',$input)) throw new RuntimeException('Enter a number from 1 to 196.');
-    $limit=$input===''?7:(int)$input;
-    if ($limit<1||$limit>196) throw new RuntimeException('Daily limit must be between 1 and 196.');
     umask(0077);
     $tmp=tempnam(dirname($path),'.pinterest-ai-');
     if ($tmp===false) throw new RuntimeException('Cannot create private configuration.');
-    $content="<?php\nreturn ".var_export(['api_key'=>$key,'daily_limit'=>$limit],true).";\n";
+    $content="<?php\nreturn ".var_export(['api_key'=>$key],true).";\n";
     if (file_put_contents($tmp,$content,LOCK_EX)!==strlen($content)||!chown($tmp,'root')||!chgrp($tmp,'www-data')||!chmod($tmp,0640)||!rename($tmp,$path)) throw new RuntimeException('Unable to save private configuration.');
-    fwrite(STDOUT,"Pinterest AI configured. Daily generation attempts: ".$limit.".\n");
+    fwrite(STDOUT,"Pinterest AI configured. No local daily generation limit.\n");
     fwrite(STDOUT,"Open /admin/pinterest.php and generate one test image. OpenAI API generation is billed separately.\n");
 } catch (Throwable $ex) {
     fwrite(STDERR,"Configuration failed: ".$ex->getMessage()."\n");exit(1);
