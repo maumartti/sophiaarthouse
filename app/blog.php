@@ -41,7 +41,13 @@ function render_blog_content(string $body): string {
     // Minimal safe editor syntax: headings, paragraphs, bullets and bold. HTML is never executed.
     $lines=preg_split('/\r\n|\r|\n/',$body);
     $out='';$para=[];$list=false;
-    $format=static function(string $s): string { return preg_replace('/\*\*([^*]+)\*\*/','<strong>$1</strong>',e($s)); };
+    $format=static function(string $s): string {
+        // Only allow same-site, root-relative Markdown links with safe path characters.
+        $escaped=e($s);
+        $linked=preg_replace_callback('~\[([^\]\r\n]+)\]\((/[a-zA-Z0-9][a-zA-Z0-9/_-]*/?)\)~',
+            static fn(array $m): string => '<a class="text-link" href="'.$m[2].'">'.$m[1].'</a>', $escaped);
+        return preg_replace('/\*\*([^*]+)\*\*/','<strong>$1</strong>',$linked??$escaped);
+    };
     $flush=static function()use(&$para,&$out,$format):void{if($para){$out.='<p class="sa-article-line">'.$format(implode("\n",$para)).'</p>';$para=[];}};
     foreach($lines as $line){
         if(preg_match('/^(#{2,3})\s+(.+)$/',$line,$m)){$flush();if($list){$out.='</ul>';$list=false;}$tag=strlen($m[1])===2?'h2':'h3';$out.='<'.$tag.'>'.$format($m[2]).'</'.$tag.'>';}
