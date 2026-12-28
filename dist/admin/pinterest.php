@@ -21,7 +21,7 @@ try {
                     if (!is_string($_POST[$field] ?? null)) throw new DomainException('Invalid generation parameters.');
                 }
                 // Release the session lock during the slow API call; the SQL
-                // quota reservation still prevents concurrent overspending.
+                // counter still records each attempted request atomically.
                 session_write_close();
                 ignore_user_abort(true);
                 echo json_encode(pinterest_ai_generate($ai,$_POST['theme'],$_POST['subject'],$_POST['quality'],$_POST['link'],$_POST['focus']),JSON_THROW_ON_ERROR);
@@ -44,7 +44,6 @@ try {
         } catch (DomainException $ex) {
             http_response_code(422);
             $result=['error'=>$ex->getMessage()];
-            if ($ai && ($_POST['action']??'')==='generate_image') $result['remaining']=max(0,$ai['limit']-pinterest_ai_used());
             echo json_encode($result);
         }
         exit;
@@ -92,10 +91,9 @@ try {
         }
     }
     unset($item);
-    $remaining = $ai ? max(0,$ai['limit']-pinterest_ai_used()) : 0;
     $config = [
         'items' => $items, 'baseUrl' => site_url('/'), 'csrf' => csrf(),
-        'ai' => ['enabled'=>(bool)$ai,'remaining'=>$remaining,'limit'=>$ai['limit']??0,'themes'=>pinterest_ai_themes()],
+        'ai' => ['enabled'=>(bool)$ai,'themes'=>pinterest_ai_themes()],
         'owner' => (int)$user['id'],
         'productsReady'=>$productsReady,
         'today' => (new DateTimeImmutable('today', new DateTimeZone('America/Cancun')))->format('Y-m-d'),
@@ -123,8 +121,17 @@ try {
         <div class="sa-stat">Schedule<strong id="pin-range">—</strong></div>
     </div>
     <section class="sa-card pin-controls">
-        <div><h2>Schedule</h2><p>8:00, 10:00, 12:00, 15:00, 17:00, 19:00 and 21:00 in Cancún (UTC−5); dates in the CSV are converted to UTC. If you choose today, the first Pin is scheduled five hours from now, followed by the remaining slots.</p></div>
+        <div><h2>Schedule</h2><p>8:00, 10:00, 12:00, 15:00, 17:00, 19:00 and 21:00 in Cancún (UTC−5); dates in the CSV are converted to UTC. If you choose today, select how many hours after CSV download the first Pin should be published (minimum three).</p></div>
         <label class="sa-field">Start date<input id="pin-start" type="date" min="<?=e($config['today'])?>" value="<?=e($config['tomorrow'])?>"></label>
+        <div id="pin-start-delay-field" hidden>
+            <label class="sa-field">First Pin after download
+                <select id="pin-start-delay">
+                    <?php for ($hours=3;$hours<=24;$hours++): ?>
+                        <option value="<?=$hours?>"><?=$hours?> hours from now</option>
+                    <?php endfor; ?>
+                </select>
+            </label>
+        </div>
         <div class="sa-actions">
             <button type="button" id="pin-export" class="sa-button">Download Pinterest CSV</button>
             <button type="button" id="pin-clear" class="sa-button secondary">Clear batch</button>
@@ -135,7 +142,6 @@ try {
     <section class="sa-card" id="pin-generator">
         <div class="pin-section-title">
             <h2>AI artwork generator</h2>
-            <span id="pin-ai-usage" class="pin-note"><?= $ai ? e($remaining.' / '.$ai['limit'].' generation attempts remaining today') : 'API not configured' ?></span>
         </div>
         <p>Create up to seven original vertical artworks at a time. Auto selects a relevant category for each subject. Choose the artwork, a living-room or bedroom mockup, or both room settings. Mockups reuse the same artwork without another paid image request.</p>
         <?php if (!$ai): ?>
@@ -163,13 +169,13 @@ try {
                     <button type="button" id="pin-ai-suggest" class="sa-button secondary">Generate 7 subjects</button>
                 </div>
                 <textarea id="pin-ai-subjects" rows="7" placeholder="Click Generate 7 subjects for fresh ideas, or write your own."></textarea>
-                <span class="pin-note" id="pin-ai-batch-summary" aria-live="polite">Generate subjects or enter one idea per line.</span>
+                <span class="pin-note" id="pin-ai-batch-summary" aria-live="polite"></span>
             </div>
         </div>
         <div class="sa-actions" style="margin-top:16px">
-            <button type="button" id="pin-ai-generate" class="sa-button" <?= !$ai || !$remaining ? 'disabled' : '' ?>>Generate and add to batch</button>
+            <button type="button" id="pin-ai-generate" class="sa-button" <?= !$ai ? 'disabled' : '' ?>>Generate and add to batch</button>
         </div>
-        <p class="pin-note">Each artwork uses one paid OpenAI request. The living-room and bedroom mockups reuse the same artwork at no additional image API cost. Room-related search terms are used only for relevant Pins. Paired Pins are scheduled on different days. Generating subjects is free; images are generated only when you confirm. The draft does not publish automatically. Failed or timed-out requests count toward the daily safety limit; review the image library before retrying.</p>
+        <p class="pin-note">Each artwork uses one paid OpenAI request. The living-room and bedroom mockups reuse the same artwork at no additional image API cost. Room-related search terms are used only for relevant Pins. Paired Pins are scheduled on different days. Generating subjects is free; images are generated only when you confirm. The draft does not publish automatically. Failed or timed-out requests may still be billed; review the image library before retrying.</p>
         <p id="pin-ai-status" class="pin-status" role="status" aria-live="polite"></p>
     </section>
     <section class="sa-card">
@@ -198,7 +204,7 @@ try {
     <script type="application/json" id="pin-config"><?=json_encode($config, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR)?></script>
     <script src="/admin/pinterest-mockup-template.js?v=1" defer></script>
     <script src="/admin/pinterest-bedroom-template.js?v=1" defer></script>
-    <script src="/admin/pinterest.js?v=8" defer></script>
+    <script src="/admin/pinterest.js?v=9" defer></script>
     <?php
     page_end();
 } catch (Throwable $ex) {
