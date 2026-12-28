@@ -120,13 +120,14 @@ cd /var/www/sophiaarthouse
 sudo php8.3 bin/configure-pinterest-ai.php
 ```
 
-Enter the OpenAI key at the hidden prompt and a maximum number of generation
-attempts per day (default 7, configurable from 1 to 196). The key is kept at
+Enter the OpenAI key at the hidden prompt. The key is kept at
 `/etc/sophiaarthouse/pinterest-ai.php` with root:www-data permissions, and private
-gallery records live in `/var/lib/sophiaarthouse/pinterest-ai`. The existing
-`rate_limits` database table atomically reserves each API attempt; no schema
-migration is needed. Failed and timed-out attempts count toward the daily
-limit to prevent unintentional repeated charges. Never commit or share keys.
+gallery records live in `/var/lib/sophiaarthouse/pinterest-ai`. There is no local
+daily generation limit; existing configuration keys named `daily_limit` are
+ignored. The existing `rate_limits` database table atomically counts each API
+attempt, including failed or timed-out requests, for current-day usage tracking.
+No schema migration is needed. Provider rate limits, billing and credits still
+apply. Never commit or share keys.
 
 In the admin, select an art theme and Pinterest search focus, propose seven
 subjects or write your own, choose a public destination URL and quality,
@@ -185,7 +186,7 @@ illustration are separate themes. Room mockups use related living-room or bedroo
 Only target keywords that describe the image; unrelated wedding, tattoo, or fashion
 keywords are not added. The generated CSV includes the board and scheduled UTC date.
 
-To repair storage permissions without changing your API key or daily limit:
+To repair storage permissions without changing your API key:
 
 ```sh
 cd /var/www/sophiaarthouse
@@ -222,11 +223,12 @@ A published preview has its own indexable URL and is listed in
 to the home page change to the product URL, but custom destinations and
 already exported or published Pins are not changed.
 
-Choose today's date to schedule the first Pin five hours from the current
-Cancún time (rounded up to the next minute), with the remaining available
-time slots following it and seven Pins per day at most. If that crosses
-midnight the first date will be tomorrow. Download the CSV shortly before
-importing it; the program recalculates the five-hour offset at export.
+Choose today's date to reveal a delay selector of 3–24 hours (default 3).
+The first Pin is scheduled that many hours from CSV download in Cancún time
+(rounded up to the next minute). Remaining available time slots follow it,
+with seven Pins per day at most. If the delay crosses midnight, the first
+Pin will be scheduled after midnight. Import the CSV shortly after downloading.
+Future start dates retain the regular fixed-hour schedule.
 
 ### Bedroom mockup
 
