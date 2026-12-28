@@ -223,15 +223,20 @@
         return String(value||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
     }
     // Generation is independent of daily publication slots and previous API usage.
-    function generationState(count,pins,queued,enabled,busy) {
+    function generationState(count,pins,enabled,busy) {
         const valid=count>=1&&count<=7;
-        const full=queued+pins>MAX;
-        const message=count>7?'Enter at most seven subjects.':full?'Not enough room in the current batch. Export and clear it to continue.':'';
+        const full=pins>MAX;
+        const message=count>7?'Enter at most seven subjects.':full?'Too many Pins in the new batch.':'';
         return {enabled:enabled&&!busy&&valid&&!full,message};
+    }
+    // Replace the previous draft only when the first new Pin is ready.
+    function beginGeneratedBatch(rows,started) {
+        if(!started) rows.splice(0,rows.length);
+        return true;
     }
 
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { generationState, HEADERS, DAILY, MAX, parseDay, slot, ownUrl, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, generateSubjects, subjectLines, mockupRooms, pinsPerArtwork };
+        module.exports = { generationState, beginGeneratedBatch, HEADERS, DAILY, MAX, parseDay, slot, ownUrl, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, generateSubjects, subjectLines, mockupRooms, pinsPerArtwork };
         return;
     }
 
@@ -507,7 +512,7 @@
         $('pin-ai-room').disabled=busy||mode==='artwork';
         const generate=$('pin-ai-generate');
         generate.textContent=count>=1&&count<=7?'Generate '+count+(freebie?(count===1?' freebie':' freebies'):(count===1?' artwork':' artworks'))+' · '+pins+(pins===1?' Pin':' Pins'):'Generate and add to batch';
-        const state=generationState(count,pins,rows.length,ai.enabled,busy);
+        const state=generationState(count,pins,ai.enabled,busy);
         $('pin-ai-batch-summary').textContent=state.message;
         generate.disabled=!state.enabled;
         const selected=rows.filter(r=>r.variant==='freebie'&&r.id&&!r.freebie_url);
@@ -562,12 +567,17 @@
         const roomSetting=$('pin-ai-room').value;
         const rooms=mockupRooms(mode,roomSetting,focus);
         const pinCount=subjects.length*pinsPerArtwork(mode,roomSetting,focus);
-        if(rows.length+pinCount>MAX) return aiStatus('There is not enough room in this batch.',true);
+        if(pinCount>MAX) return aiStatus('Too many Pins in the new batch.',true);
         try { ownUrl(link,cfg.baseUrl); if(!link) throw new Error('Enter a public destination URL.'); }
         catch(err){return aiStatus(err.message,true);}
-        if(!confirm('Generate '+subjects.length+(freebie?' printable freebies':' artworks')+' using '+subjects.length+' paid OpenAI requests and add '+pinCount+' Pins? '+(freebie?'Review the printable designs before creating a collection. ':'Mockups use no additional image API requests. ')+'No automatic retries.'))return;
+        if(!confirm('Generate '+subjects.length+(freebie?' printable freebies':' artworks')+' using '+subjects.length+' paid OpenAI requests and add '+pinCount+' Pins? '+(freebie?'Review the printable designs before creating a collection. ':'Mockups use no additional image API requests. ')+'No automatic retries.'+(rows.length?' The new batch will replace the previous draft of '+rows.length+' Pins. Saved images remain in the library. Download your previous CSV first if needed.':'')))return;
         setBusy(true);
-        let count=0;
+        let count=0, batchStarted=false;
+        const addGenerated=(pin)=>{
+            batchStarted=beginGeneratedBatch(rows,batchStarted);
+            if(!add(pin))throw new Error('Image saved, but not added. Find it in the library.');
+            persist();
+        };
         try {
             for(const subject of subjects){
                 aiStatus('Generating '+(count+1)+' of '+subjects.length+': '+subject+'…');
@@ -584,14 +594,12 @@
                 cfg.items.unshift(row);
                 count++;
                 if(mode!=='mockup') {
-                    if(!add(row))throw new Error('Artwork saved, but not added. Find it in the library.');
-                    persist();
+                    addGenerated(row);
                 }
                 for(const room of rooms){
                     aiStatus('Creating '+room+' mockup for '+subject+' (no extra API charge)…');
                     const mock=await createMockup(row,room);
-                    if(!add(mock))throw new Error('Mockup saved, but not added. Find it in the library.');
-                    persist();
+                    addGenerated(mock);
                 }
             }
             $('pin-ai-subjects').value='';

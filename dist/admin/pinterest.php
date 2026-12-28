@@ -190,7 +190,7 @@ try {
         <div class="sa-actions" style="margin-top:16px">
             <button type="button" id="pin-ai-generate" class="sa-button" <?= !$ai ? 'disabled' : '' ?>>Generate and add to batch</button>
         </div>
-        <p class="pin-note">Each artwork uses one paid OpenAI request. The living-room and bedroom mockups reuse the same artwork at no additional image API cost. Room-related search terms are used only for relevant Pins. Paired Pins are scheduled on different days. Generating subjects is free; images are generated only when you confirm. The draft does not publish automatically. Failed or timed-out requests may still be billed; review the image library before retrying.</p>
+        <p class="pin-note">Each generation starts a new batch, replacing the previous draft when the first new Pin is ready. Download your previous CSV before generating again. Saved images remain in the library. Each artwork uses one paid OpenAI request. The living-room and bedroom mockups reuse the same artwork at no additional image API cost. Room-related search terms are used only for relevant Pins. Paired Pins are scheduled on different days. Generating subjects is free; images are generated only when you confirm. The draft does not publish automatically. Failed or timed-out requests may still be billed; review the image library before retrying.</p>
         <p id="pin-ai-status" class="pin-status" role="status" aria-live="polite"></p>
         <div class="sa-divider"></div>
         <h3>Create a Freebies collection from the batch</h3>
@@ -225,7 +225,7 @@ try {
     <script type="application/json" id="pin-config"><?=json_encode($config, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR)?></script>
     <script src="/admin/pinterest-mockup-template.js?v=1" defer></script>
     <script src="/admin/pinterest-bedroom-template.js?v=1" defer></script>
-    <script src="/admin/pinterest.js?v=10" defer></script>
+    <script src="/admin/pinterest.js?v=11" defer></script>
     <?php
     page_end();
 } catch (Throwable $ex) {

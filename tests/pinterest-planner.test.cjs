@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { generationState, HEADERS, DAILY, MAX, slot, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, ownUrl, generateSubjects, subjectLines, mockupRooms, pinsPerArtwork } = require('../dist/admin/pinterest.js');
+const { generationState, beginGeneratedBatch, HEADERS, DAILY, MAX, slot, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, ownUrl, generateSubjects, subjectLines, mockupRooms, pinsPerArtwork } = require('../dist/admin/pinterest.js');
 const base='https://sophiaarthouse.com/';
 const start='2026-12-28';
 const first={image:base+'assets/prints/rose.webp',media:base+'uploads/blog/rose.jpg',title:'Rose "study"',board:'Vintage Botanical Prints',description:'Flower, vintage art',link:base+'art/rose/',keywords:'vintage, botanical'};
@@ -96,13 +96,21 @@ const three=prepare(triple.slice(0,3),start,base,start,true,morning);
 assert.equal(three.length,3);
 console.log('Room selection, three Pins per artwork and distinct posting days passed.');
 
-assert.deepEqual(generationState(7,14,0,true,false),{enabled:true,message:''});
-assert.deepEqual(generationState(7,14,70,true,false),{enabled:true,message:''});
-assert.equal(generationState(7,14,190,true,false).enabled,false);
-assert.match(generationState(7,14,190,true,false).message,/Export and clear/);
-assert.equal(generationState(8,8,0,true,false).enabled,false);
-assert.equal(generationState(7,7,0,false,false).enabled,false);
-assert.equal(generationState(7,7,0,true,true).enabled,false);
+assert.deepEqual(generationState(7,14,true,false),{enabled:true,message:''});
+assert.equal(generationState(7,MAX+1,true,false).enabled,false);
+assert.equal(generationState(8,8,true,false).enabled,false);
+assert.equal(generationState(7,7,false,false).enabled,false);
+assert.equal(generationState(7,7,true,true).enabled,false);
+const previousDraft=Array.from({length:77},(_,i)=>({id:'old-'+i}));
+let started=false;
+for(let i=0;i<7;i++){
+    started=beginGeneratedBatch(previousDraft,started);
+    previousDraft.push({id:'freebie-'+i});
+}
+assert.deepEqual(previousDraft.map(r=>r.id),Array.from({length:7},(_,i)=>'freebie-'+i));
+started=beginGeneratedBatch(previousDraft,false);
+previousDraft.push({id:'next'});
+assert.deepEqual(previousDraft.map(r=>r.id),['next']);
 console.log('Generation has no daily quota; per-run and CSV capacity checks remain.');
 
 const todayMinimum=scheduleContext(start,start,morning);
