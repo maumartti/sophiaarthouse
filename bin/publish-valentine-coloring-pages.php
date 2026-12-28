@@ -8,10 +8,17 @@ try {
     if (count($images)!==10) throw new RuntimeException('Expected ten distinct coloring pages.');
     foreach ($images as $img) {
         $file=dirname(__DIR__).'/dist'.$img['path'];
-        if (!$img['download'] || !is_file($file) || !getimagesize($file)) throw new RuntimeException('Missing or invalid image: '.$img['path']);
+        if ($img['download'] || !is_file($file) || !getimagesize($file)) throw new RuntimeException('Missing or invalid image: '.$img['path']);
     }
-    $existing=q('SELECT id,status FROM blog_posts WHERE locale=? AND slug=?',['en',$data['slug']])->fetch();
-    if ($existing) {echo 'Article already exists ('.$existing['status'].'); no changes made.'.PHP_EOL;exit;}
+    $existing=q('SELECT id,status,content FROM blog_posts WHERE locale=? AND slug=?',['en',$data['slug']])->fetch();
+    if ($existing) {
+        if ($existing['content']===$data['content']) {echo 'Article is already up to date.'.PHP_EOL;exit;}
+        if (hash('sha256',$existing['content'])==='b77cae4d226af619a77a23124bbae090c8cce4722d7fa2cbe6cc21fc67e694b4') {
+            q('UPDATE blog_posts SET content=?,excerpt=?,seo_description=? WHERE id=? AND content=?',[$data['content'],$data['excerpt'],$data['seo_description'],$existing['id'],$existing['content']]);
+            echo 'Updated existing article with the email download set (publication status preserved).'.PHP_EOL;exit;
+        }
+        fwrite(STDERR,'Existing article was edited. Its content was preserved; update the download instructions in Admin manually.'.PHP_EOL);exit(1);
+    }
     $author=q("SELECT id FROM users WHERE role='admin' AND status='active' ORDER BY id LIMIT 1")->fetch();
     if (!$author) throw new RuntimeException('An active administrator account is required.');
     q('INSERT INTO blog_posts(category_id,locale,translation_key,slug,title,excerpt,content,cover_image,cover_alt,seo_title,seo_description,status,published_at,author_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(),?)',

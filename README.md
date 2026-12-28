@@ -260,3 +260,15 @@ sudo bash bin/install-sitemap.sh
 
 The installer only adds a content-type directive scoped to the Sophia public
 directory; it leaves other virtual hosts and PHP settings untouched.
+
+### Free Valentine coloring page set by email
+
+The English Journal article offers all ten PNG pages together. On the server after pulling, run:
+
+```sh
+python3 bin/build-valentine-pack.py
+php8.3 tests/blog-inline-images.test.php
+php8.3 bin/publish-valentine-coloring-pages.php
+```
+
+The ZIP is built under `private-downloads/`, outside the document root, from the committed PNGs. It must be readable by PHP-FPM. The form is disabled until the ZIP exists and `mail_enabled` plus a valid `mail_from` are configured. The configured email transport delivers a signed 30-day link and, for unconfirmed addresses, a separate newsletter confirmation link. Only confirmed newsletter subscribers receive later marketing messages. The publisher updates an unchanged older version of this article without duplicating it; manually edited versions are preserved for admin editing.
