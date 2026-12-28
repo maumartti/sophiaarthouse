@@ -60,3 +60,6 @@ footer .brand-lockup img{filter:brightness(1.075) contrast(1.025) invert(1) gray
 .product-image .portrait-print{position:absolute;inset:8%;height:84%;width:84%;max-height:none;max-width:none;object-fit:contain;border:0;box-shadow:none;filter:drop-shadow(2px 5px 6px #29291c30)}
 
 .digital-save{display:inline-flex;align-items:center;justify-content:center;gap:.7rem;margin:1rem 0}.digital-save svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.6}.digital-save[aria-pressed="true"] svg{fill:currentColor}
+
+.sa-account-icon{flex-shrink:0}.footer-brand>a[href^="/newsletter/"]{display:inline-block;margin-top:14px;border-bottom:1px solid currentColor;padding-bottom:3px}@media(max-width:600px){.utilities{gap:6px}.sa-account-icon{width:30px}}
+

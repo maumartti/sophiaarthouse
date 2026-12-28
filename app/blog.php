@@ -1,0 +1,61 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/bootstrap.php';
+
+function blog_slug(string $value): string {
+    $value=mb_strtolower(trim($value),'UTF-8');
+    $value=iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$value)?:$value;
+    $value=strtolower(trim(preg_replace('/[^a-z0-9]+/i','-',$value),'-'));
+    if ($value===''||strlen($value)>180) throw new DomainException('Enter a valid URL slug (up to 180 characters).');
+    return $value;
+}
+function cover_url(?string $url): string {
+    if ($url && preg_match('~^/(?:assets/[a-zA-Z0-9_./-]+\.(?:webp|png|jpe?g)|uploads/blog/[a-f0-9]{32}\.(?:webp|png|jpg))$~D',$url) && !str_contains($url,'..')) return $url;
+    return '/assets/botanical-hero.webp';
+}
+function store_cover(array $file): ?string {
+    if (($file['error']??UPLOAD_ERR_NO_FILE)===UPLOAD_ERR_NO_FILE) return null;
+    if (($file['error']??1)!==UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size']>5*1024*1024) throw new DomainException('Upload a valid image up to 5 MB.');
+    $img=@getimagesize($file['tmp_name']);
+    $allowed=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
+    $mime=(new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+    if (!$img || !isset($allowed[$mime]) || ($img['mime']??'')!==$mime || $img[0]>7000 || $img[1]>7000) throw new DomainException('Only JPEG, PNG and WebP images up to 7000 pixels per side.');
+    $dir=config()['public_upload_dir'];
+    if (!is_dir($dir)||!is_writable($dir)) throw new DomainException('Upload folder is not writable. Ask the server administrator.');
+    $name=bin2hex(random_bytes(16)).'.'.$allowed[$mime];
+    if (!move_uploaded_file($file['tmp_name'],$dir.'/'.$name)) throw new DomainException('Could not save image.');
+    chmod($dir.'/'.$name,0644);
+    return '/uploads/blog/'.$name;
+}
+function published_posts(string $lang,int $page=1,int $per=12): array {
+    $offset=max(0,($page-1)*$per); $per=max(1,min(30,$per));
+    return q("SELECT p.*,c.name AS category_name FROM blog_posts p LEFT JOIN blog_categories c ON c.id=p.category_id
+      WHERE p.locale=? AND p.status='published' AND p.published_at<=UTC_TIMESTAMP() ORDER BY p.published_at DESC,p.id DESC LIMIT {$per} OFFSET {$offset}",[$lang])->fetchAll();
+}
+function cards(array $posts): string {
+    $html='';
+    foreach($posts as $p) $html.='<a class="journal-card" href="'.e(post_url($p)).'"><img src="'.e(cover_url($p['cover_image'])).'" alt="'.e($p['cover_alt']?:$p['title']).'" width="512" height="512" loading="lazy"><h2>'.e($p['title']).'</h2><p>'.e($p['excerpt']).'</p></a>';
+    return $html;
+}
+function render_blog_content(string $body): string {
+    // Minimal safe editor syntax: headings, paragraphs, bullets and bold. HTML is never executed.
+    $lines=preg_split('/\r\n|\r|\n/',$body);
+    $out='';$para=[];$list=false;
+    $format=static function(string $s): string { return preg_replace('/\*\*([^*]+)\*\*/','<strong>$1</strong>',e($s)); };
+    $flush=static function()use(&$para,&$out,$format):void{if($para){$out.='<p class="sa-article-line">'.$format(implode("\n",$para)).'</p>';$para=[];}};
+    foreach($lines as $line){
+        if(preg_match('/^(#{2,3})\s+(.+)$/',$line,$m)){$flush();if($list){$out.='</ul>';$list=false;}$tag=strlen($m[1])===2?'h2':'h3';$out.='<'.$tag.'>'.$format($m[2]).'</'.$tag.'>';}
+        elseif(preg_match('/^[-*]\s+(.+)$/',$line,$m)){$flush();if(!$list){$out.='<ul>';$list=true;}$out.='<li>'.$format($m[1]).'</li>';}
+        elseif(trim($line)===''){$flush();if($list){$out.='</ul>';$list=false;}}
+        else{if($list){$out.='</ul>';$list=false;}$para[]=$line;}
+    }
+    $flush();if($list)$out.='</ul>'; return $out;
+}
+function blog_template(string $lang): string {
+    $path=dirname(__DIR__).'/dist'.lang_prefix($lang).'/journal/index.html';
+    $html=file_get_contents($path); if($html===false)throw new RuntimeException('Missing journal template');
+    return $html;
+}
+function uuid4(): string {
+    $d=random_bytes(16);$d[6]=chr((ord($d[6])&0x0f)|0x40);$d[8]=chr((ord($d[8])&0x3f)|0x80);return vsprintf('%s%s-%s-%s-%s-%s%s%s',str_split(bin2hex($d),4));
+}

@@ -2,5 +2,7 @@ __pycache__/
 *.pyc
 .env
 .env.*
-
 .venv/
+dist/uploads/
+private-downloads/
+config/local.php

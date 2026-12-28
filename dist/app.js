@@ -43,3 +43,39 @@ sb?.addEventListener("click",()=>toggleSearch(sp.hidden));sc?.addEventListener("
 menu?.addEventListener("click",()=>{mn.hidden=!mn.hidden;menu.setAttribute("aria-expanded",String(!mn.hidden))});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!sp.hidden){toggleSearch(false);sb.focus()}});
 count();refreshHearts();renderFavorites();renderCart();
+
+
+// Dynamic account and newsletter navigation, and recent published Journal posts.
+;(() => {
+ const labels={en:["My account","Subscribe to our newsletter"],es:["Mi cuenta","Suscribirme al boletín"],it:["Il mio account","Iscriviti alla newsletter"],fr:["Mon compte","S’abonner à la newsletter"],de:["Mein Konto","Newsletter abonnieren"],pt:["Minha conta","Assinar a newsletter"]};
+ const locale=document.documentElement.lang||"en";
+ const [account,newsletter]=labels[locale]||labels.en;
+ const nav=document.querySelector(".utilities");
+ if(nav&&!nav.querySelector(".sa-account-icon")){
+  const a=document.createElement("a");a.className="icon-button sa-account-icon";a.href="/account/?lang="+encodeURIComponent(locale);a.title=account;a.setAttribute("aria-label",account);
+  a.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>';
+  nav.insertBefore(a,nav.querySelector(".bag-button"));
+ }
+ const mobile=document.querySelector(".mobile-nav");
+ if(mobile){const a=document.createElement("a");a.href="/account/?lang="+encodeURIComponent(locale);a.textContent=account;mobile.append(a)}
+ const footer=document.querySelector(".footer-grid");
+ if(footer){const a=document.createElement("a");a.href="/newsletter/?lang="+encodeURIComponent(locale);a.textContent=newsletter;const brand=footer.querySelector(".footer-brand");if(brand)brand.append(a)}
+ const isHome=location.pathname==="/"||location.pathname==="/"+locale+"/";
+ if(!isHome)return;
+ const grid=document.querySelector(".journal-grid");
+ if(!grid)return;
+ fetch("/blog-api/?lang="+encodeURIComponent(locale),{credentials:"same-origin"}).then(r=>r.ok?r.json():[]).then(posts=>{
+  if(!Array.isArray(posts)||!posts.length)return;
+  const frag=document.createDocumentFragment();
+  for(const p of posts.slice(0,3)){
+   if(typeof p.url!=="string"||!p.url.startsWith("/")||p.url.startsWith("//"))continue;
+   const a=document.createElement("a");a.className="journal-card";a.href=p.url;
+   const img=document.createElement("img");img.src=p.image;img.alt=p.title;img.width=512;img.height=512;img.loading="lazy";a.append(img);
+   const h=document.createElement("h3");h.textContent=p.title;a.append(h);const text=document.createElement("p");text.textContent=p.excerpt;a.append(text);frag.append(a);
+  }
+  grid.prepend(frag);
+  while(grid.children.length>3)grid.lastElementChild.remove();
+ }).catch(()=>{});
+})();
+
+;document.querySelectorAll('footer a[href="/privacy/"]').forEach(a=>{a.href="/account/privacy.php"});
