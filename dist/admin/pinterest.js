@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-    const DAILY = 5, MAX = 150, HOURS = [9, 12, 15, 18, 21];
+    const DAILY = 7, MAX = 196, HOURS = [8, 10, 12, 15, 17, 19, 21];
     const HEADERS = ['Title', 'Media URL', 'Pinterest board', 'Thumbnail', 'Description', 'Link', 'Publish date', 'Keywords'];
     const cut = (value, limit) => [...String(value || '')].slice(0, limit).join('');
     function parseDay(value) {
@@ -52,7 +52,7 @@
         return { title, board, description, keywords, image, link };
     }
     function prepare(rows, start, base, today, requireJpeg = false) {
-        if (!rows.length || rows.length > MAX) throw new Error('Choose between 1 and 150 distinct Pins.');
+        if (!rows.length || rows.length > MAX) throw new Error('Choose between 1 and 196 distinct Pins.');
         if (parseDay(start) < parseDay(today)) throw new Error('Choose tomorrow or a later date.');
         const originals = new Set(), exported = new Set();
         return rows.map((row, index) => {
@@ -78,6 +78,7 @@
     const key = 'sophia-pinterest-draft-v1-' + cfg.owner;
     const start = $('pin-start');
     let rows = [], busy = false, storageWarning = false;
+    const ai = cfg.ai || {enabled:false,remaining:0,limit:0,themes:{}};
     try {
         const saved = JSON.parse(localStorage.getItem(key) || '{}');
         if (Array.isArray(saved.rows)) rows = saved.rows.filter(row => {
@@ -96,7 +97,7 @@
     }
     function setBusy(value) {
         busy = value;
-        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
+        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-ai-theme,#pin-ai-quality,#pin-ai-link,#pin-ai-subjects,#pin-ai-suggest,#pin-ai-generate,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
         if (!value) refresh();
     }
     function element(tag, className, content) {
@@ -177,6 +178,7 @@
         $('pin-export').disabled = busy || !rows.length;
         $('pin-clear').disabled = busy || !rows.length;
         renderCatalog(); renderQueue();
+        updateAI();
     }
     // Use real JPEG files instead of relying on Pinterest to accept WebP. The
     // browser converts existing public previews without requiring PHP GD.
@@ -215,6 +217,76 @@
         if (!response.ok || !data.url) throw new Error(data.error || 'Upload failed.');
         return ownUrl(data.url,cfg.baseUrl,true);
     }
+    const suggestions = {
+        botanical:['Wild roses and fern leaves','Lavender stems in bloom','Delicate lily of the valley','A branch of olive leaves','Blue cornflower specimens','Wild chamomile flowers','Eucalyptus and seed pods','Soft pink peony blossoms','A climbing jasmine vine','A maidenhair fern study','White anemones and leaves','An artichoke with intricate foliage','Orange nasturtium blooms','A red poppy against ivory paper','Dried grasses and seed heads','A magnolia branch in spring'],
+        floral:['Pink and cream garden roses','Blue hydrangeas in a simple vase','Wildflowers in a meadow at dawn','White tulips with soft green leaves','Cottage garden sweet peas','Coral dahlias and delicate foliage','A loose bouquet of lavender','Lemon-yellow ranunculus','Delicate white cosmos blossoms','A meadow of tiny daisies','Dusky pink magnolias','Violet irises and soft shadows','A wreath of white flowers','Blush carnations and green stems'],
+        landscape:['Rolling hills in gentle morning mist','A quiet coastal village at sunrise','A meadow with a winding path','A peaceful lake beneath mountains','Golden grasses by a river','A quiet forest with soft light','A Tuscan-inspired countryside','A small sailboat on a calm bay','A moonlit field of wildflowers','A rustic hillside orchard','A misty valley at first light','A flowering tree beside a stream','A sandy coastal trail','A peaceful winter mountain scene'],
+        storybook:['A woodland tea cottage with lanterns','A tiny house surrounded by wildflowers','A sleepy fox under a leafy tree','A woodland bookshop on a rainy day','A fairy-tale garden gate','A cozy window with potted herbs','A rabbit carrying a little basket','A quiet mushroom village at dusk','An autumn forest reading nook','A winding stone path to a cottage','A little bakery beside a meadow','A squirrel gathering acorns','A moonlit bridge over a stream','An enchanting cottage kitchen'],
+        'still-life':['Pears in an antique ceramic bowl','Lemons on a linen tablecloth','A vase of herbs and old books','A teacup and rose petals','A rustic pitcher with olive branches','Oranges in a woven basket','A candle and dried flowers','Pomegranates on a wooden table','Apples beside a small ceramic jug','Figs and leaves on ivory linen','A simple vase with tulips','A cluster of plums and branches','An arrangement of shells','Apricots and a pale blue bowl'],
+        abstract:['Warm terracotta organic shapes','Layers of soft olive and cream','Muted blue forms and fine lines','Sculptural charcoal shapes','Golden ochre and sand geometry','Ocean-inspired flowing forms','Soft pink and taupe brush marks','Balanced circles in warm neutrals','Organic arches in earthy tones','A gentle study of light and shadow','Muted coral lines and shapes','Sage green geometric rhythm','An airy abstract landscape','Quiet cream and blue layered forms'],
+        minimalist:['A simple olive branch','A quiet mountain silhouette','Delicate wildflower line drawing','One ceramic vase silhouette','A bird in flight as a fine line','A single stem and leaf','A peaceful hillside outline','Abstract arch and circle','A tiny sailing boat silhouette','A graceful fern frond drawing','Minimal meadow grasses','A simple crescent moon','Thin lines suggesting ocean waves','An elegant magnolia outline']
+    };
+    function aiStatus(message,error=false) {
+        $('pin-ai-status').textContent=message;
+        $('pin-ai-status').classList.toggle('error',error);
+    }
+    function updateAI() {
+        $('pin-ai-usage').textContent=ai.enabled ? ai.remaining+' / '+ai.limit+' generation attempts remaining today' : 'API not configured';
+        $('pin-ai-generate').disabled=busy || !ai.enabled || ai.remaining<1 || rows.length>=MAX;
+    }
+    $('pin-ai-suggest').addEventListener('click',()=>{
+        if(busy)return;
+        const list=[...(suggestions[$('pin-ai-theme').value]||[])];
+        const used=[...cfg.items,...rows].map(r=>String(r.title||'').toLowerCase());
+        const fresh=list.filter(subject=>!used.some(title=>title.startsWith(subject.toLowerCase())));
+        if (!fresh.length) return aiStatus('All preset ideas have been used. Write new subjects to continue.',true);
+        for(let i=fresh.length-1;i>0;i--) {
+            const j=Math.floor(Math.random()*(i+1));
+            [fresh[i],fresh[j]]=[fresh[j],fresh[i]];
+        }
+        $('pin-ai-subjects').value=fresh.slice(0,7).join('\n');
+        aiStatus('Ideas ready. Edit the subjects before generating.');
+    });
+    $('pin-ai-generate').addEventListener('click',async()=>{
+        if(busy||!ai.enabled)return;
+        const subjects=$('pin-ai-subjects').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+        const theme=$('pin-ai-theme').value, quality=$('pin-ai-quality').value;
+        const link=$('pin-ai-link').value.trim();
+        if(!subjects.length||subjects.length>7) return aiStatus('Enter 1–7 subjects, one per line.',true);
+        if(subjects.some(s=>[...s].length<3||[...s].length>110||/^[=+\-@]/.test(s)) || new Set(subjects.map(s=>s.toLowerCase())).size!==subjects.length) return aiStatus('Use distinct subjects between 3 and 110 characters.',true);
+        if(subjects.length>ai.remaining) return aiStatus('You only have '+ai.remaining+' generation attempts remaining today.',true);
+        if(rows.length+subjects.length>MAX) return aiStatus('There is not enough room in this batch.',true);
+        try { ownUrl(link,cfg.baseUrl); if(!link) throw new Error('Enter a public destination URL.'); }
+        catch(err){return aiStatus(err.message,true);}
+        if(!confirm('Generate '+subjects.length+' original images using OpenAI? This uses paid API requests, billed separately. No automatic retries.'))return;
+        setBusy(true);
+        let count=0;
+        try {
+            for(const subject of subjects){
+                aiStatus('Generating '+(count+1)+' of '+subjects.length+': '+subject+'…');
+                const body=new FormData();
+                body.append('csrf',cfg.csrf);body.append('action','generate_image');body.append('theme',theme);
+                body.append('subject',subject);body.append('quality',quality);body.append('link',link);
+                const response=await fetch('/admin/pinterest.php',{method:'POST',body,credentials:'same-origin'});
+                let data;
+                try { data=await response.json(); }
+                catch { throw new Error('Generation response was interrupted. Reload and check the saved image library before retrying; the API may have billed the attempt.'); }
+                if(Number.isInteger(data.remaining)){ai.remaining=data.remaining;updateAI();}
+                if(!response.ok||!data.row)throw new Error(data.error||'The image was not returned.');
+                const row=data.row;
+                ownUrl(row.image,cfg.baseUrl,true);
+                cfg.items.unshift(row);
+                if(!add(row))throw new Error('Artwork saved, but not added. Find it in the library.');
+                count++;persist();
+            }
+            $('pin-ai-subjects').value='';
+            aiStatus(count+' images saved and added to your draft. Review the images and text before exporting.');
+        } catch(err) {
+            $('pin-ai-subjects').value=subjects.slice(count).join('\n');
+            aiStatus(count+' images saved before an error: '+err.message,true);
+        } finally {setBusy(false);}
+    });
+
     $('pin-search').addEventListener('input',renderCatalog);
     $('pin-start').addEventListener('change',()=>{ persist(); refresh(); });
     $('pin-add-all').addEventListener('click',()=>{
@@ -231,7 +303,7 @@
         if (busy) return;
         const files = [...$('pin-files').files];
         if (!files.length) return status('Select original image files first.',true);
-        if (files.length + rows.length > MAX) return status('This batch is limited to 150 Pins.',true);
+        if (files.length + rows.length > MAX) return status('This batch is limited to 196 Pins.',true);
         const board = $('pin-custom-board').value.trim(), link = $('pin-custom-link').value.trim();
         const description = $('pin-custom-description').value.trim(), keywords = $('pin-custom-keywords').value.trim();
         if (!board || !link) return status('Enter a board and destination URL.',true);
