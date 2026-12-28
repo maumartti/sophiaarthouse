@@ -4,6 +4,22 @@ require_once __DIR__.'/bootstrap.php';
 
 const PINTEREST_AI_MODEL = 'gpt-image-2.6-flare';
 
+function pinterest_ai_freebie_themes(): array {
+    return [
+        'freebie-coloring-kids'=>['board'=>'Free Coloring Pages for Kids','title'=>'Free Printable Coloring Page','style'=>'simple cheerful black ink coloring page for children, bold smooth closed outlines, large open shapes, no shading or gray fills','keywords'=>'free coloring pages for kids, printable coloring pages, coloring sheets'],
+        'freebie-coloring-adults'=>['board'=>'Free Coloring Pages for Adults','title'=>'Printable Coloring Page for Adults','style'=>'elegant detailed black ink coloring page for adults with clean closed contours, botanical or decorative linework, plenty of colorable areas, no shading or gray fills','keywords'=>'adult coloring pages, free printable coloring pages, coloring sheets for adults'],
+        'freebie-watercolor'=>['board'=>'Watercolor Templates','title'=>'Free Watercolor Template','style'=>'light but legible outline tracing template for watercolor practice, simple clean contour paths, spacious unpainted interior, no finished paint, no gray wash','keywords'=>'watercolor templates, printable watercolor outlines, watercolor painting practice'],
+        'freebie-botanical'=>['board'=>'Botanical Coloring Pages','title'=>'Free Botanical Coloring Page','style'=>'precise black ink botanical coloring page with flowers, leaves and organic forms, clean closed lines, white interior, no shading or painted areas','keywords'=>'botanical coloring pages, flower coloring pages, free botanical printables'],
+        'freebie-seasonal'=>['board'=>'Seasonal Coloring Pages','title'=>'Free Seasonal Coloring Page','style'=>'joyful original seasonal coloring sheet, readable bold black outlines, generous blank areas for coloring, no color or gray fill','keywords'=>'seasonal coloring pages, holiday coloring sheets, free printable activities'],
+        'freebie-bookmarks'=>['board'=>'Printable Bookmarks','title'=>'Free Printable Coloring Bookmarks','style'=>'a printable sheet of three equally sized tall rectangular bookmark outlines with original decorative black ink motifs, clear straight cutting borders, generous white spaces between bookmarks, no text or color','keywords'=>'free printable bookmarks, coloring bookmarks, printable art templates'],
+        'freebie-wall-print'=>['board'=>'Free Printable Wall Art','title'=>'Free Printable Wall Art','style'=>'tasteful original decorative fine art for a printable wall-art freebie, softly textured painterly details, restrained refined palette, timeless composition','keywords'=>'free printable wall art, printable art download, free art prints'],
+    ];
+}
+
+function pinterest_ai_is_freebie(string $theme): bool {
+    return isset(pinterest_ai_freebie_themes()[$theme]);
+}
+
 function pinterest_ai_themes(): array {
     return [
         'botanical' => ['board'=>'Vintage Botanical Prints','style'=>'vintage botanical plate, fine ink, natural pigments and warm ivory paper','keywords'=>'vintage botanical prints, botanical illustration, botanical wall art'],
@@ -23,7 +39,7 @@ function pinterest_ai_themes(): array {
 // In Auto mode, select a relevant board and art treatment from the subject.
 function pinterest_ai_resolve_theme(string $theme,string $subject): string {
     if ($theme!=='auto') {
-        if (!isset(pinterest_ai_themes()[$theme])) throw new DomainException('Choose an art theme.');
+        if (!isset(pinterest_ai_themes()[$theme]) && !pinterest_ai_is_freebie($theme)) throw new DomainException('Choose an art theme.');
         return $theme;
     }
     $s=mb_strtolower($subject);
@@ -117,7 +133,7 @@ function pinterest_ai_link(string $link): string {
 // without sending a billable API request.
 function pinterest_ai_payload(string $theme, string $subject, string $quality, string $focus='prints'): array {
     $theme=pinterest_ai_resolve_theme($theme,$subject);
-    $themes=pinterest_ai_themes();
+    $themes=pinterest_ai_themes()+pinterest_ai_freebie_themes();
     $focuses=pinterest_ai_focuses();
     if (!isset($focuses[$focus])) throw new DomainException('Choose a relevant search focus.');
     if (!isset($themes[$theme])) throw new DomainException('Choose an art theme.');
@@ -125,6 +141,10 @@ function pinterest_ai_payload(string $theme, string $subject, string $quality, s
     if (mb_strlen($subject)<3 || mb_strlen($subject)>110 || preg_match('/[\x00-\x1f\x7f]/',$subject)
         || preg_match('/^[=+\-@]/',$subject)) throw new DomainException('Enter one subject, 3–110 characters, per image.');
     if (!in_array($quality,['low','medium','high'],true)) throw new DomainException('Invalid image quality.');
+    if (pinterest_ai_is_freebie($theme)) {
+        $type=pinterest_ai_freebie_themes()[$theme];
+        return ['model'=>PINTEREST_AI_MODEL,'prompt'=>'Create one original printable page for Sophia Art House. Subject: '.$subject.'. Format: '.$type['style'].'. Portrait 2:3 printable sheet, whole design inside generous safe white margins, white background, crisp clean linework where appropriate, no frame, mockup, furniture, shadows, text, logo, watermark or copyrighted characters. Make an independent original design, not a reproduction.','n'=>1,'size'=>'1024x1536','quality'=>$quality,'output_format'=>'jpeg','output_compression'=>94];
+    }
     $artFocus=in_array($focus,['living-room','living-room-decor','above-bed'],true)?'prints':$focus;
     return [
         'model'=>PINTEREST_AI_MODEL,
@@ -202,8 +222,20 @@ function pinterest_ai_generate(array $settings,string $theme,string $subject,str
     $id=bin2hex(random_bytes(16));
     $filename=$id.'.jpg';
     $path='/uploads/blog/'.$filename;
-    $style=pinterest_ai_themes()[$theme];
+    $freebie=pinterest_ai_is_freebie($theme);
+    $style=$freebie?pinterest_ai_freebie_themes()[$theme]:pinterest_ai_themes()[$theme];
     $subject=trim($subject);
+    if ($freebie) {
+        $suffix=' | '.$style['title'];
+        $record=['image'=>site_url($path),'media'=>site_url($path),'title'=>mb_substr($subject,0,100-mb_strlen($suffix)).$suffix,
+            'board'=>$style['board'],'description'=>'A printable '.$subject.' design for your next creative afternoon. Discover free printable art and coloring resources at Sophia Art House.',
+            'link'=>$link,'keywords'=>$style['keywords'].', '.$subject,'kind'=>'Freebie','created_at'=>gmdate('c'),
+            'id'=>$id,'pair_id'=>$id,'variant'=>'freebie','subject'=>$subject,'theme'=>$theme,'focus'=>'prints'];
+        pinterest_ai_atomic_write($public,$filename,$bytes,0644);
+        try {pinterest_ai_atomic_write($private,$id.'.json',json_encode($record,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),0640);}
+        catch(Throwable $ex){@unlink($public.'/'.$filename);throw $ex;}
+        return ['row'=>$record];
+    }
     $artFocus=in_array($focus,['living-room','living-room-decor','above-bed'],true)?'prints':$focus;
     $seo=pinterest_ai_focuses()[$artFocus];
     // Preserve the search focus even for long subjects. Use a natural title,
@@ -309,7 +341,8 @@ function pinterest_ai_gallery(?array $settings): array {
             if(($r['variant']??'')==='mockup') {
                 $r['mockup_room']=$r['mockup_room']??'living-room';
                 $r['kind']=$r['mockup_room']==='bedroom'?'Bedroom mockup':'Living room mockup';
-            } else $r['kind']='Artwork';
+            } elseif(($r['variant']??'')==='freebie') $r['kind']='Freebie';
+            else $r['kind']='Artwork';
             $rows[]=$r;
         } catch (Throwable $ex) { continue; }
     }

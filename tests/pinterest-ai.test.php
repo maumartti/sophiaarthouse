@@ -33,3 +33,12 @@ $source=str_repeat('a',32);
 check(pinterest_ai_mockup_id($source,'living-room')===substr(hash('sha256','sophia-living-room-mockup-v1:'.$source),0,32),'Existing living room IDs must not change');
 check(pinterest_ai_mockup_id($source,'bedroom')!==pinterest_ai_mockup_id($source,'living-room'),'Bedroom needs a separate image');
 rejects(fn()=>pinterest_ai_mockup_id($source,'unknown'));
+
+foreach(pinterest_ai_freebie_themes() as $theme=>$type){
+    $printable=pinterest_ai_payload($theme,'A woodland mushroom','medium');
+    check($printable['size']==='1024x1536','Freebie portrait dimensions');
+    check(str_contains($printable['prompt'],'printable page'),'Freebie prompt missing');
+    check(str_contains($printable['prompt'],'no frame, mockup'),'Freebie must be a standalone printable');
+    check(pinterest_ai_is_freebie($theme),'Freebie type validation');
+}
+check(!pinterest_ai_is_freebie('botanical'),'Paid art must not be classified as freebie');

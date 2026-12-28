@@ -3,6 +3,7 @@ declare(strict_types=1);
 require dirname(__DIR__, 2).'/app/blog.php';
 require dirname(__DIR__, 2).'/app/pinterest-ai.php';
 require_once dirname(__DIR__, 2).'/app/product-previews.php';
+require_once dirname(__DIR__, 2).'/app/freebie-packs.php';
 
 try {
     $user = require_admin();
@@ -34,6 +35,11 @@ try {
             } elseif ($action === 'publish_product_preview') {
                 if (!is_string($_POST['source']??null)) throw new DomainException('Invalid source artwork.');
                 echo json_encode(publish_pinterest_product($_POST['source']),JSON_THROW_ON_ERROR);
+            } elseif ($action === 'create_freebie_draft') {
+                if (!is_string($_POST['title']??null) || !is_string($_POST['sources']??null)) throw new DomainException('Invalid freebie selection.');
+                $sources=json_decode($_POST['sources'],true);
+                if (!is_array($sources)) throw new DomainException('Invalid freebie selection.');
+                echo json_encode(create_pinterest_freebie_draft($_POST['title'],$sources,(int)$user['id']),JSON_THROW_ON_ERROR);
             } elseif ($action === 'upload_image') {
                 $path = store_cover($_FILES['image'] ?? []);
                 if (!$path || !preg_match('~^/uploads/blog/[a-f0-9]{32}\.(?:jpg|png)$~D', $path)) {
@@ -67,18 +73,21 @@ try {
             'kind' => 'Artwork',
         ];
     }
-    $posts = q("SELECT title,slug,locale,excerpt,cover_image FROM blog_posts WHERE locale='en' AND status='published' AND published_at<=UTC_TIMESTAMP() AND cover_image IS NOT NULL ORDER BY published_at DESC LIMIT 200")->fetchAll();
+    $posts = q("SELECT p.title,p.slug,p.locale,p.excerpt,p.cover_image,c.slug AS category_slug FROM blog_posts p LEFT JOIN blog_categories c ON c.id=p.category_id WHERE p.locale='en' AND p.status='published' AND p.published_at<=UTC_TIMESTAMP() AND p.cover_image IS NOT NULL ORDER BY p.published_at DESC LIMIT 200")->fetchAll();
     foreach ($posts as $post) {
         $cover = cover_url($post['cover_image']);
         if ($cover !== $post['cover_image'] || !is_file(dirname(__DIR__).$cover)) continue;
         $items[] = [
             'image' => site_url($cover), 'title' => $post['title'],
-            'board' => 'Art & Home Decor Inspiration', 'description' => $post['excerpt'],
-            'link' => site_url(post_url($post)), 'keywords' => 'art inspiration, wall art, home decor',
-            'kind' => 'Journal',
+            'board' => ($post['category_slug']??'')==='freebies'?'Free Printables':'Art & Home Decor Inspiration', 'description' => $post['excerpt'],
+            'link' => site_url(post_url($post)), 'keywords' => ($post['category_slug']??'')==='freebies'?'free printables, coloring pages, printable art':'art inspiration, wall art, home decor',
+            'kind' => ($post['category_slug']??'')==='freebies'?'Freebie collection':'Journal',
         ];
     }
     $items = array_merge(pinterest_ai_gallery($ai),$items);
+    $freebieUrls=published_freebie_source_map();
+    foreach($items as &$item) if(($item['variant']??'')==='freebie' && isset($freebieUrls[$item['id']])) { $item['freebie_url']=$freebieUrls[$item['id']]; if($item['link']===site_url('/freebies/'))$item['link']=$item['freebie_url']; }
+    unset($item);
     $productsReady=product_previews_ready();
     $productUrls=$productsReady?preview_product_map():[];
     foreach($items as &$item) {
@@ -93,7 +102,7 @@ try {
     unset($item);
     $config = [
         'items' => $items, 'baseUrl' => site_url('/'), 'csrf' => csrf(),
-        'ai' => ['enabled'=>(bool)$ai,'themes'=>pinterest_ai_themes()],
+        'ai' => ['enabled'=>(bool)$ai,'themes'=>pinterest_ai_themes(),'freebies'=>pinterest_ai_freebie_themes()],
         'owner' => (int)$user['id'],
         'productsReady'=>$productsReady,
         'today' => (new DateTimeImmutable('today', new DateTimeZone('America/Cancun')))->format('Y-m-d'),
@@ -141,18 +150,24 @@ try {
     </section>
     <section class="sa-card" id="pin-generator">
         <div class="pin-section-title">
-            <h2>AI artwork generator</h2>
+            <h2>AI artwork &amp; freebies generator</h2>
         </div>
-        <p>Create up to seven original vertical artworks at a time. Auto selects a relevant category for each subject. Choose the artwork, a living-room or bedroom mockup, or both room settings. Mockups reuse the same artwork without another paid image request.</p>
+        <p>Create up to seven original vertical artworks or printable freebies at a time. Auto selects a relevant category for each subject. Choose the artwork, a living-room or bedroom mockup, or both room settings. Mockups reuse the same artwork without another paid image request.</p>
         <?php if (!$ai): ?>
         <div class="sa-message">To activate generation, run <code>sudo php8.3 bin/configure-pinterest-ai.php</code> on the server with your OpenAI API key, then reload this page.</div>
         <?php endif; ?>
         <div class="pin-form">
-            <label class="sa-field">Art theme / board<select id="pin-ai-theme">
+            <label class="sa-field">Content type / board<select id="pin-ai-theme">
                 <option value="auto" selected>Auto — mix themes and choose the best board</option>
+                <optgroup label="Art &amp; wall decor">
                 <?php foreach (pinterest_ai_themes() as $value=>$theme): ?>
                 <option value="<?=e($value)?>"><?=e($theme['board'])?></option>
                 <?php endforeach; ?>
+                </optgroup><optgroup label="Freebies &amp; printables">
+                <?php foreach (pinterest_ai_freebie_themes() as $value=>$theme): ?>
+                <option value="<?=e($value)?>"><?=e($theme['board'])?></option>
+                <?php endforeach; ?>
+                </optgroup>
             </select></label>
             <label class="sa-field">Image quality<select id="pin-ai-quality"><option value="low">Low (economy)</option><option value="medium" selected>Medium</option><option value="high">High (higher cost)</option></select></label>
             <label class="sa-field pin-wide">Pin versions<select id="pin-ai-mode"><option value="both" selected>Artwork + mockup(s)</option><option value="artwork">Artwork only</option><option value="mockup">Mockup only</option></select></label>
@@ -177,6 +192,12 @@ try {
         </div>
         <p class="pin-note">Each artwork uses one paid OpenAI request. The living-room and bedroom mockups reuse the same artwork at no additional image API cost. Room-related search terms are used only for relevant Pins. Paired Pins are scheduled on different days. Generating subjects is free; images are generated only when you confirm. The draft does not publish automatically. Failed or timed-out requests may still be billed; review the image library before retrying.</p>
         <p id="pin-ai-status" class="pin-status" role="status" aria-live="polite"></p>
+        <div class="sa-divider"></div>
+        <h3>Create a Freebies collection from the batch</h3>
+        <p>Generate and review your free printable pages, then create an editable Journal draft. Publish it from the blog editor to make its email download form and Pinterest destination available. No additional image API requests.</p>
+        <label class="sa-field">Collection title<input id="pin-freebie-title" maxlength="120" placeholder="e.g. 7 Free Botanical Coloring Pages"></label>
+        <button type="button" id="pin-freebie-draft" class="sa-button secondary" disabled>Create Freebies draft</button>
+        <div id="pin-freebie-result" class="pin-status" role="status" aria-live="polite"></div>
     </section>
     <section class="sa-card">
         <div class="pin-section-title"><h2>Choose from Sophia Art House</h2><div class="sa-actions"><button type="button" id="pin-add-all" class="sa-button secondary">Add all visible</button></div></div>
@@ -204,7 +225,7 @@ try {
     <script type="application/json" id="pin-config"><?=json_encode($config, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR)?></script>
     <script src="/admin/pinterest-mockup-template.js?v=1" defer></script>
     <script src="/admin/pinterest-bedroom-template.js?v=1" defer></script>
-    <script src="/admin/pinterest.js?v=9" defer></script>
+    <script src="/admin/pinterest.js?v=10" defer></script>
     <?php
     page_end();
 } catch (Throwable $ex) {

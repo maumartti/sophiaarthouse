@@ -134,6 +134,13 @@
         return [HEADERS,...prepare(rows,start,base,today,true,nowMs,delayHours)].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
     }
     const suggestions = {
+        'freebie-coloring-kids':['A smiling teddy bear with a heart','A friendly dinosaur in a garden','A curious kitten and a ball of yarn','A happy dolphin jumping over waves','A little fox with autumn leaves','A unicorn under a rainbow','A sleepy puppy in a basket','A butterfly beside flowers','A rabbit holding a carrot','A simple castle with clouds','An elephant splashing water','A cozy woodland cottage','A bee beside a sunflower','A penguin in a scarf','A cheerful turtle near a pond'],
+        'freebie-coloring-adults':['A heart-shaped floral mandala','An intricate woodland mushroom arrangement','A decorative peacock feather','A detailed butterfly and wildflowers','A mandala of roses and leaves','An ornate garden gate with ivy','A pattern of seashells and coral','A gothic botanical arch','A cozy cottage among flowers','A geometric mandala with petals','A night garden with moths','An intricate fern arrangement','A vintage teacup with floral designs','A garden of poppies and daisies','An ornamental celestial moon'],
+        'freebie-watercolor':['Simple lavender sprigs','A vase of wildflowers','Two delicate tulips','An olive branch with leaves','A rose and rosebud','A little woodland mushroom cluster','A simple eucalyptus wreath','A stem of daffodils','A bluebell branch','A loose bouquet of daisies','Three autumn leaves','A single magnolia blossom','A simple butterfly','A sprig of rosemary','A delicate peony'],
+        'freebie-botanical':['A branch of olive leaves','A bunch of wild roses','Three woodland mushrooms','A fern with curled fronds','A botanical study of lavender','A tulip with leaves','A cluster of poppies','A field of daisies','A bunch of chamomile','A wreath of eucalyptus','A blooming magnolia branch','A maple leaf and acorns','A sunflower and seed head','A delicate orchid','A sprig of ivy'],
+        'freebie-seasonal':['Valentine teddy bear and hearts','Valentine flower bouquet','Spring bunny and Easter eggs','Spring tulips and butterflies','Summer seashells and beach toys','A summer picnic basket','Autumn pumpkins and oak leaves','Halloween friendly ghosts and pumpkins','Winter snowflakes and mittens','A Christmas tree and gifts','New Year stars and confetti','A Thanksgiving harvest basket','Spring garden birds','A winter woodland fox','A Halloween friendly black cat'],
+        'freebie-bookmarks':['Woodland mushrooms and leaves','Wildflowers and butterflies','Cottagecore garden motifs','Hearts and flowers','Moon and stars','Books and cozy teacups','Fern fronds and acorns','Ocean shells and waves','Cute woodland animals','Rose bouquets and leaves','Botanical herbs','Autumn leaves and pumpkins','Garden birds','Winter snowflakes','Simple geometric motifs'],
+        'freebie-wall-print':['Vintage-inspired fern illustration','A quiet misty landscape','A watercolor sprig of lavender','An antique-style mushroom study','A soft abstract botanical arrangement','A cottage garden rose','A peaceful forest landscape','A vintage bird illustration','A delicate wildflower bouquet','A minimalist olive branch','A meadow at dawn','A still life with pears','An old-style seashell study','A peaceful mountain silhouette','A botanical magnolia illustration'],
         botanical:['Wild roses and fern leaves','Lavender stems in bloom','Delicate lily of the valley','A branch of olive leaves','Blue cornflower specimens','Wild chamomile flowers','Eucalyptus and seed pods','Soft pink peony blossoms','A climbing jasmine vine','A maidenhair fern study','White anemones and leaves','An artichoke with intricate foliage','Orange nasturtium blooms','A red poppy against ivory paper','Dried grasses and seed heads','A magnolia branch in spring'],
         'botanical-drawing':['A graphite study of fern fronds','A pencil sketch of wild roses','A botanical drawing of oak leaves','A delicate magnolia pencil drawing','A graphite study of eucalyptus leaves','A botanical sketch of poppy stems','A pencil drawing of climbing ivy','A botanical pencil study of lavender','A delicate graphite lily study','A botanical sketch of rosemary','An orchid pencil illustration','A delicate drawing of olive leaves','A tulip botanical sketch','A wildflower graphite study','A botanical drawing of seed pods','A pencil drawing of a monstera leaf'],
         'botanical-monochrome':['Black and white botanical illustration of ferns','Monochrome wildflower engraving','Black and white study of olive leaves','Monochrome magnolia botanical illustration','Black and white poppy stems','Black and white botanical drawing of orchids','Monochrome rose and thorn illustration','Black and white fern and seed pod art','Monochrome botanical study of ivy','Black and white eucalyptus study','Monochrome lily illustration','Black and white dandelion seed heads','Monochrome botanical print of maple leaves','Black and white botanical study of rosemary','Monochrome tulip engraving','Black and white botanical art of young olive branches'],
@@ -195,7 +202,8 @@
         }
         for(const base of shuffle([...ideas])){
             if(chosenBases.has(base))continue;
-            const options=shuffle([...subjectDetails]).map(detail=>base+' — '+detail);
+            const details=theme.startsWith('freebie-')?['a spacious composition','a distinct arrangement of motifs','a simpler composition','a more detailed design','a different angle','a centered arrangement','a graceful asymmetrical layout','an airy composition']:subjectDetails;
+            const options=shuffle([...details]).map(detail=>base+' — '+detail);
             const fresh=options.find(value=>!blocked.has(normalize(value))&&[...value].length<=110);
             if(fresh){result.push(fresh);chosenBases.add(base);}
             if(result.length===7)break;
@@ -246,9 +254,11 @@
 
     // Use the server-provided product links without overwriting custom Pin links.
     const publicHome=ownUrl(cfg.baseUrl,cfg.baseUrl);
+    const freebiesHome=new URL('/freebies/',cfg.baseUrl).href;
     for(const row of rows){
         const item=cfg.items.find(x=>x.image===row.image);
         if(item?.product_url&&row.link===publicHome){row.link=item.product_url;row.product_url=item.product_url;}
+        if(item?.freebie_url){row.freebie_url=item.freebie_url;if(row.link===freebiesHome)row.link=item.freebie_url;}
     }
     function persist() {
         try { localStorage.setItem(key, JSON.stringify({rows, start:start.value, delayHours:delayHours()})); }
@@ -260,7 +270,7 @@
     }
     function setBusy(value) {
         busy = value;
-        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-start-delay,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-ai-theme,#pin-ai-quality,#pin-ai-mode,#pin-ai-room,#pin-ai-focus,#pin-ai-link,#pin-ai-subjects,#pin-ai-suggest,#pin-ai-generate,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
+        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-start-delay,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-ai-theme,#pin-ai-quality,#pin-ai-mode,#pin-ai-room,#pin-ai-focus,#pin-ai-link,#pin-ai-subjects,#pin-ai-suggest,#pin-ai-generate,#pin-freebie-title,#pin-freebie-draft,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
         if (!value) refresh();
     }
     function element(tag, className, content) {
@@ -314,6 +324,7 @@
                     tile.append(mock);
                 }
             }
+            if(item.freebie_url){const a=element('a','sa-button secondary','View published free set');a.href=item.freebie_url;a.target='_blank';a.rel='noopener noreferrer';tile.append(a);}
             if(item.product_url){
                 const a=element('a','sa-button secondary','View product');a.href=item.product_url;a.target='_blank';a.rel='noopener noreferrer';
                 tile.append(a);
@@ -487,15 +498,46 @@
     }
     function updateAI() {
         const count=subjectLines($('pin-ai-subjects').value).length;
+        const freebie=$('pin-ai-theme').value.startsWith('freebie-');
+        if(freebie)$('pin-ai-mode').value='artwork';
         const mode=$('pin-ai-mode').value;
+        $('pin-ai-mode').disabled=busy||freebie;
+        $('pin-ai-focus').disabled=busy||freebie;
         const pins=count*pinsPerArtwork(mode,$('pin-ai-room').value,$('pin-ai-focus').value);
         $('pin-ai-room').disabled=busy||mode==='artwork';
         const generate=$('pin-ai-generate');
-        generate.textContent=count>=1&&count<=7?'Generate '+count+(count===1?' artwork':' artworks')+' · '+pins+(pins===1?' Pin':' Pins'):'Generate and add to batch';
+        generate.textContent=count>=1&&count<=7?'Generate '+count+(freebie?(count===1?' freebie':' freebies'):(count===1?' artwork':' artworks'))+' · '+pins+(pins===1?' Pin':' Pins'):'Generate and add to batch';
         const state=generationState(count,pins,rows.length,ai.enabled,busy);
         $('pin-ai-batch-summary').textContent=state.message;
         generate.disabled=!state.enabled;
+        const selected=rows.filter(r=>r.variant==='freebie'&&r.id&&!r.freebie_url);
+        $('pin-freebie-draft').disabled=busy||selected.length<1||selected.length>7||$('pin-freebie-title').value.trim().length<5;
+        $('pin-freebie-title').disabled=busy;
     }
+    $('pin-ai-theme').addEventListener('change',()=>{
+        const freebie=$('pin-ai-theme').value.startsWith('freebie-');
+        const link=$('pin-ai-link');if(freebie&&(link.value===publicHome||!link.value))link.value=freebiesHome;
+        if(!freebie&&link.value===freebiesHome)link.value=publicHome;
+        updateAI();
+    });
+    $('pin-freebie-title').addEventListener('input',updateAI);
+    $('pin-freebie-draft').addEventListener('click',async()=>{
+        if(busy)return;
+        const selected=rows.filter(r=>r.variant==='freebie'&&r.id&&!r.freebie_url);
+        const title=$('pin-freebie-title').value.trim();
+        if(selected.length<1||selected.length>7)return aiStatus('Choose 1–7 unpublished freebies in the batch.',true);
+        if(!confirm('Create an unpublished Freebies article draft with '+selected.length+' printable designs? Review and publish it from the blog editor.'))return;
+        setBusy(true);
+        const result=$('pin-freebie-result');result.replaceChildren();
+        try{
+            const body=new FormData();body.append('csrf',cfg.csrf);body.append('action','create_freebie_draft');body.append('title',title);body.append('sources',JSON.stringify(selected.map(r=>r.id)));
+            const response=await fetch('/admin/pinterest.php',{method:'POST',body,credentials:'same-origin'});const data=await response.json();
+            if(!response.ok||!data.edit_url||!/^\/admin\/\?tab=edit&id=[0-9]+$/.test(data.edit_url))throw new Error(data.error||'Could not create the Freebies draft.');
+            const a=element('a','sa-button secondary','Open and review collection');a.href=data.edit_url;a.target='_blank';a.rel='noopener noreferrer';
+            result.append(element('p','','Collection '+data.status+'. Publish it, then reload this Pinterest planner so the matching Pins link to the published collection.'),a);
+        }catch(err){result.textContent=err.message;result.classList.add('error');}
+        finally{setBusy(false);}
+    });
     $('pin-ai-subjects').addEventListener('input',updateAI);
     $('pin-ai-mode').addEventListener('change',updateAI);
     $('pin-ai-room').addEventListener('change',updateAI);
@@ -513,7 +555,7 @@
     $('pin-ai-generate').addEventListener('click',async()=>{
         if(busy||!ai.enabled)return;
         const subjects=subjectLines($('pin-ai-subjects').value);
-        const theme=$('pin-ai-theme').value, quality=$('pin-ai-quality').value, focus=$('pin-ai-focus').value, mode=$('pin-ai-mode').value;
+        const theme=$('pin-ai-theme').value, quality=$('pin-ai-quality').value, freebie=theme.startsWith('freebie-'), focus=freebie?'prints':$('pin-ai-focus').value, mode=freebie?'artwork':$('pin-ai-mode').value;
         const link=$('pin-ai-link').value.trim();
         if(!subjects.length||subjects.length>7) return aiStatus('Enter 1–7 subjects, one per line.',true);
         if(subjects.some(s=>[...s].length<3||[...s].length>110||/^[=+\-@]/.test(s)) || new Set(subjects.map(s=>s.toLowerCase())).size!==subjects.length) return aiStatus('Use distinct subjects between 3 and 110 characters.',true);
@@ -523,7 +565,7 @@
         if(rows.length+pinCount>MAX) return aiStatus('There is not enough room in this batch.',true);
         try { ownUrl(link,cfg.baseUrl); if(!link) throw new Error('Enter a public destination URL.'); }
         catch(err){return aiStatus(err.message,true);}
-        if(!confirm('Generate '+subjects.length+' artworks using '+subjects.length+' paid OpenAI requests and add '+pinCount+' Pins? Mockups use no additional image API requests. No automatic retries.'))return;
+        if(!confirm('Generate '+subjects.length+(freebie?' printable freebies':' artworks')+' using '+subjects.length+' paid OpenAI requests and add '+pinCount+' Pins? '+(freebie?'Review the printable designs before creating a collection. ':'Mockups use no additional image API requests. ')+'No automatic retries.'))return;
         setBusy(true);
         let count=0;
         try {
@@ -553,10 +595,10 @@
                 }
             }
             $('pin-ai-subjects').value='';
-            aiStatus(count+' artworks created; '+pinCount+' Pins added to the draft. Review the images and text before exporting.');
+            aiStatus(count+(freebie?' printable freebies':' artworks')+' created; '+pinCount+' Pins added to the draft. '+(freebie?'Review the designs and create a Freebies article before exporting.':'Review the images and text before exporting.'));
         } catch(err) {
             $('pin-ai-subjects').value=subjects.slice(count).join('\n');
-            aiStatus(count+' artworks saved before an error: '+err.message+(count>0?' Use the room mockup buttons on a saved artwork to finish it without paying again.':''),true);
+            aiStatus(count+' images saved before an error: '+err.message+(!freebie&&count>0?' Use the room mockup buttons on a saved artwork to finish it without paying again.':''),true);
         } finally {setBusy(false);}
     });
 
@@ -599,6 +641,7 @@
     });
     $('pin-export').addEventListener('click',async()=>{
         if(busy)return;
+        if(rows.some(r=>r.variant==='freebie'&&!r.freebie_url&&(r.link===freebiesHome||r.link===publicHome)))return status('Publish the Freebies collection first and reload the planner, or provide a specific public destination for each freebie.',true);
         try { const now=Date.now(); prepare(rows,start.value,cfg.baseUrl,localDay(now),false,now,delayHours()); }
         catch(err) { return status(err.message,true); }
         setBusy(true);

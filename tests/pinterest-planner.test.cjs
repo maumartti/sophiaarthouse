@@ -116,3 +116,9 @@ assert.equal(planSlot(scheduleContext('2026-12-29',start,morning,8),0).local,'20
 assert.equal(prepare(batch.slice(0,1),start,base,start,true,morning,3)[0][6],'2026-12-28T15:15:00');
 assert.match(makeCsv(batch.slice(0,1),start,base,start,morning,8),/2026-12-28T20:15:00/);
 console.log('Selectable 3–24 hour delay, UTC CSV, future dates and midnight rollover passed.');
+
+for(const theme of ['freebie-coloring-kids','freebie-coloring-adults','freebie-watercolor','freebie-botanical','freebie-seasonal','freebie-bookmarks','freebie-wall-print']){
+ const ideas=generateSubjects(theme,[],[],()=>0.5);assert.equal(ideas.length,7);assert.equal(new Set(ideas).size,7);assert.ok(ideas.every(x=>x.length<=110));
+ const fresh=generateSubjects(theme,ideas,[],()=>0.5);assert.ok(fresh.every(x=>!ideas.includes(x)));
+}
+console.log('Seven Freebies content types produce distinct printable subjects.');
