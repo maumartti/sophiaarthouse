@@ -51,15 +51,16 @@
         [title, board, description, keywords].forEach(csvCell);
         return { title, board, description, keywords, image, link };
     }
-    // If today's date is selected, compute the first publication five hours
-    // ahead in Cancún. Subsequent fixed-hour slots must be at least an hour later.
+    // If today is selected, start at the chosen delay (at least three hours).
+    // Subsequent fixed-hour slots must be at least an hour later.
     function localDay(nowMs) {
         return new Date(nowMs-5*3600000).toISOString().slice(0,10);
     }
-    function scheduleContext(start,today,nowMs) {
+    function scheduleContext(start,today,nowMs,delayHours=3) {
         if(parseDay(start)<parseDay(today))throw new Error('Choose today or a later date.');
         if(start!==today||!Number.isFinite(nowMs))return {start,firstSlots:null,capacity:DAILY};
-        const first=Math.ceil((nowMs+5*3600000)/60000)*60000;
+        if(!Number.isInteger(delayHours)||delayHours<3||delayHours>24)throw new Error('Choose a delay of 3–24 hours.');
+        const first=Math.ceil((nowMs+delayHours*3600000)/60000)*60000;
         const day=localDay(first);
         const local=new Date(first-5*3600000).toISOString().slice(0,16).replace('T',' ');
         const firstSlots=[{local,utc:new Date(first).toISOString().slice(0,19)}];
@@ -114,9 +115,9 @@
         }
         throw new Error('This batch cannot fit within 28 days. Remove a few Pins or start tomorrow.');
     }
-    function prepare(rows,start,base,today,requireJpeg=false,nowMs) {
+    function prepare(rows,start,base,today,requireJpeg=false,nowMs,delayHours=3) {
         if(!rows.length||rows.length>MAX)throw new Error('Choose between 1 and 196 distinct Pins.');
-        const context=scheduleContext(start,today,nowMs);
+        const context=scheduleContext(start,today,nowMs,delayHours);
         const originals=new Set(),exported=new Set();
         const plan=schedulePlan(rows,context.capacity);
         return rows.map((row,index)=>{
@@ -129,8 +130,8 @@
             } catch(err){throw new Error('Pin '+(index+1)+': '+err.message);}
         }).sort((a,b)=>a[6].localeCompare(b[6]));
     }
-    function makeCsv(rows,start,base,today,nowMs) {
-        return [HEADERS,...prepare(rows,start,base,today,true,nowMs)].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
+    function makeCsv(rows,start,base,today,nowMs,delayHours=3) {
+        return [HEADERS,...prepare(rows,start,base,today,true,nowMs,delayHours)].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
     }
     const suggestions = {
         botanical:['Wild roses and fern leaves','Lavender stems in bloom','Delicate lily of the valley','A branch of olive leaves','Blue cornflower specimens','Wild chamomile flowers','Eucalyptus and seed pods','Soft pink peony blossoms','A climbing jasmine vine','A maidenhair fern study','White anemones and leaves','An artichoke with intricate foliage','Orange nasturtium blooms','A red poppy against ivory paper','Dried grasses and seed heads','A magnolia branch in spring'],
@@ -213,8 +214,16 @@
     function subjectLines(value) {
         return String(value||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
     }
+    // Generation is independent of daily publication slots and previous API usage.
+    function generationState(count,pins,queued,enabled,busy) {
+        const valid=count>=1&&count<=7;
+        const full=queued+pins>MAX;
+        const message=count>7?'Enter at most seven subjects.':full?'Not enough room in the current batch. Export and clear it to continue.':'';
+        return {enabled:enabled&&!busy&&valid&&!full,message};
+    }
+
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { HEADERS, DAILY, MAX, parseDay, slot, ownUrl, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, generateSubjects, subjectLines, mockupRooms, pinsPerArtwork };
+        module.exports = { generationState, HEADERS, DAILY, MAX, parseDay, slot, ownUrl, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, generateSubjects, subjectLines, mockupRooms, pinsPerArtwork };
         return;
     }
 
@@ -222,14 +231,17 @@
     const $ = id => document.getElementById(id);
     const key = 'sophia-pinterest-draft-v1-' + cfg.owner;
     const start = $('pin-start');
+    const delay = $('pin-start-delay');
+    const delayHours = () => Number(delay.value);
     let rows = [], busy = false, storageWarning = false;
-    const ai = cfg.ai || {enabled:false,remaining:0,limit:0,themes:{}};
+    const ai = cfg.ai || {enabled:false,themes:{}};
     try {
         const saved = JSON.parse(localStorage.getItem(key) || '{}');
         if (Array.isArray(saved.rows)) rows = saved.rows.filter(row => {
             try { ownUrl(row.image, cfg.baseUrl, true); return true; } catch { return false; }
         }).slice(0, MAX);
         if (saved.start && parseDay(saved.start) >= parseDay(cfg.today||cfg.tomorrow)) start.value = saved.start;
+        if (Number.isInteger(saved.delayHours)&&saved.delayHours>=3&&saved.delayHours<=24) delay.value=String(saved.delayHours);
     } catch { /* The draft can still be used without browser storage. */ }
 
     // Use the server-provided product links without overwriting custom Pin links.
@@ -239,7 +251,7 @@
         if(item?.product_url&&row.link===publicHome){row.link=item.product_url;row.product_url=item.product_url;}
     }
     function persist() {
-        try { localStorage.setItem(key, JSON.stringify({rows, start:start.value})); }
+        try { localStorage.setItem(key, JSON.stringify({rows, start:start.value, delayHours:delayHours()})); }
         catch { if (!storageWarning) { storageWarning = true; status('Browser storage is unavailable. Save your CSV before leaving.',true); } }
     }
     function status(message, error = false) {
@@ -248,7 +260,7 @@
     }
     function setBusy(value) {
         busy = value;
-        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-ai-theme,#pin-ai-quality,#pin-ai-mode,#pin-ai-room,#pin-ai-focus,#pin-ai-link,#pin-ai-subjects,#pin-ai-suggest,#pin-ai-generate,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
+        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-start-delay,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-ai-theme,#pin-ai-quality,#pin-ai-mode,#pin-ai-room,#pin-ai-focus,#pin-ai-link,#pin-ai-subjects,#pin-ai-suggest,#pin-ai-generate,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
         if (!value) refresh();
     }
     function element(tag, className, content) {
@@ -349,7 +361,7 @@
             root.append(element('p','','No Pins yet. Choose art from the catalogue or upload your own images.')); return;
         }
         let plan,ctx;
-        try{const now=Date.now();ctx=scheduleContext(start.value,localDay(now),now);plan=schedulePlan(rows,ctx.capacity);}catch{}
+        try{const now=Date.now();ctx=scheduleContext(start.value,localDay(now),now,delayHours());plan=schedulePlan(rows,ctx.capacity);}catch{}
         rows.forEach((row,i) => {
             const box = element('article','pin-row');
             const info = element('div'), img = element('img');
@@ -367,10 +379,13 @@
         });
     }
     function refresh() {
+        const today=localDay(Date.now());
+        start.min=today;
+        $('pin-start-delay-field').hidden=start.value!==today;
         $('pin-count').textContent = rows.length + ' / ' + MAX;
         let range='—',days=0,valid=true;
         try{
-            const now=Date.now(),ctx=scheduleContext(start.value,localDay(now),now),plan=schedulePlan(rows,ctx.capacity);
+            const now=Date.now(),ctx=scheduleContext(start.value,localDay(now),now,delayHours()),plan=schedulePlan(rows,ctx.capacity);
             days=plan.days;
             if(rows.length){const slots=plan.slots.map(i=>planSlot(ctx,i).local).sort();range=slots[0].slice(5,10)+' → '+slots.at(-1).slice(5,10);}
         }catch(err){valid=false;if(rows.length)status(err.message,true);}
@@ -471,20 +486,15 @@
         $('pin-ai-status').classList.toggle('error',error);
     }
     function updateAI() {
-        $('pin-ai-usage').textContent=ai.enabled ? ai.remaining+' / '+ai.limit+' generation attempts remaining today' : 'API not configured';
         const count=subjectLines($('pin-ai-subjects').value).length;
         const mode=$('pin-ai-mode').value;
         const pins=count*pinsPerArtwork(mode,$('pin-ai-room').value,$('pin-ai-focus').value);
         $('pin-ai-room').disabled=busy||mode==='artwork';
         const generate=$('pin-ai-generate');
         generate.textContent=count>=1&&count<=7?'Generate '+count+(count===1?' artwork':' artworks')+' · '+pins+(pins===1?' Pin':' Pins'):'Generate and add to batch';
-        const valid=count>=1&&count<=7;
-        let summary=count===0?'Generate subjects or enter one idea per line.':count+' artwork'+(count===1?'':'s')+' · '+count+' paid image request'+(count===1?'':'s')+' · '+pins+' Pin'+(pins===1?'':'s');
-        if(count>7)summary='Enter at most seven subjects.';
-        else if(count>ai.remaining&&ai.enabled)summary+=' · Only '+ai.remaining+' requests remaining today.';
-        else if(rows.length+pins>MAX)summary+=' · Not enough room in the current batch.';
-        $('pin-ai-batch-summary').textContent=summary;
-        generate.disabled=busy || !ai.enabled || !valid || count>ai.remaining || rows.length+pins>MAX;
+        const state=generationState(count,pins,rows.length,ai.enabled,busy);
+        $('pin-ai-batch-summary').textContent=state.message;
+        generate.disabled=!state.enabled;
     }
     $('pin-ai-subjects').addEventListener('input',updateAI);
     $('pin-ai-mode').addEventListener('change',updateAI);
@@ -507,7 +517,6 @@
         const link=$('pin-ai-link').value.trim();
         if(!subjects.length||subjects.length>7) return aiStatus('Enter 1–7 subjects, one per line.',true);
         if(subjects.some(s=>[...s].length<3||[...s].length>110||/^[=+\-@]/.test(s)) || new Set(subjects.map(s=>s.toLowerCase())).size!==subjects.length) return aiStatus('Use distinct subjects between 3 and 110 characters.',true);
-        if(subjects.length>ai.remaining) return aiStatus('You only have '+ai.remaining+' generation attempts remaining today.',true);
         const roomSetting=$('pin-ai-room').value;
         const rooms=mockupRooms(mode,roomSetting,focus);
         const pinCount=subjects.length*pinsPerArtwork(mode,roomSetting,focus);
@@ -527,7 +536,6 @@
                 let data;
                 try { data=await response.json(); }
                 catch { throw new Error('Generation response was interrupted. Reload and check the saved image library before retrying; the API may have billed the attempt.'); }
-                if(Number.isInteger(data.remaining)){ai.remaining=data.remaining;updateAI();}
                 if(!response.ok||!data.row)throw new Error(data.error||'The image was not returned.');
                 const row=data.row;
                 ownUrl(row.image,cfg.baseUrl,true);
@@ -554,6 +562,7 @@
 
     $('pin-search').addEventListener('input',renderCatalog);
     $('pin-start').addEventListener('change',()=>{ persist(); refresh(); });
+    delay.addEventListener('change',()=>{ persist(); refresh(); });
     $('pin-add-all').addEventListener('click',()=>{
         if (busy) return;
         let count=0;
@@ -590,7 +599,7 @@
     });
     $('pin-export').addEventListener('click',async()=>{
         if(busy)return;
-        try { prepare(rows,start.value,cfg.baseUrl,localDay(Date.now()),false,Date.now()); }
+        try { const now=Date.now(); prepare(rows,start.value,cfg.baseUrl,localDay(now),false,now,delayHours()); }
         catch(err) { return status(err.message,true); }
         setBusy(true);
         try {
@@ -602,13 +611,13 @@
                 }
             }
             const now=Date.now();
-            const csv=makeCsv(rows,start.value,cfg.baseUrl,localDay(now),now);
+            const csv=makeCsv(rows,start.value,cfg.baseUrl,localDay(now),now,delayHours());
             const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
             const link=element('a');
             link.href=url; link.download='sophia-pinterest-'+start.value+'.csv';
             document.body.append(link); link.click(); link.remove();
             setTimeout(()=>URL.revokeObjectURL(url),1000);
-            status('CSV downloaded: '+rows.length+' Pins across '+schedulePlan(rows,scheduleContext(start.value,localDay(now),now).capacity).days+' days. Import it in Pinterest Business to publish on schedule.');
+            status('CSV downloaded: '+rows.length+' Pins across '+schedulePlan(rows,scheduleContext(start.value,localDay(now),now,delayHours()).capacity).days+' days. Import it in Pinterest Business to publish on schedule.');
         } catch(err) { status(err.message,true); }
         finally { setBusy(false); }
     });
