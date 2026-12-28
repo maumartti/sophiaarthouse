@@ -168,8 +168,7 @@ In /admin/pinterest.php, select Artwork + mockup (default), Artwork only, or Moc
 One artwork is created by one paid API request at the selected quality. The browser
 composites the saved artwork in an original living-room template at 1024 × 1536 and
 stores the result with the artwork in the library. No extra image API request is made.
-The template currently depicts a living room, not a bedroom. Standalone art uses
-relevant print keywords; room mockups use relevant living-room keywords.
+The planner supports a living room and a bedroom. Standalone art uses relevant print keywords; room mockups use terms appropriate to their visual setting.
 Use Create / add mockup on a saved standalone artwork if composition is interrupted.
 The pair schedule keeps both variants on separate days, with at most seven Pins per
 day and 196 Pins per 28-day CSV. Existing API settings and database tables are unchanged.
@@ -182,7 +181,7 @@ Select Auto to mix suitable artwork themes and classify each subject into a rele
 Pinterest board, or set a single theme manually. Generate 7 subjects fills the text
 box locally and consumes no API credit. The artwork button shows the exact request
 and Pin count before confirmation. Botanical drawing and black-and-white botanical
-illustration are separate themes. Room mockups use related decoration boards.
+illustration are separate themes. Room mockups use related living-room or bedroom decoration boards.
 Only target keywords that describe the image; unrelated wedding, tattoo, or fashion
 keywords are not added. The generated CSV includes the board and scheduled UTC date.
 
@@ -214,8 +213,7 @@ database/pinterest_product_previews.sql into the same database with phpMyAdmin
 and reload the Pinterest administrator. Use **Add to shop · $6.99** on a saved
 standalone generated artwork. This creates a single draft product in the
 existing products table and explicitly publishes only its public preview.
-No checkout, paid offer, or digital asset is enabled. The associated mockup,
-when present, appears as the second image. Generated previews appear in
+No checkout, paid offer, or digital asset is enabled. Associated living-room and bedroom mockups appear below the original artwork when present. Generated previews appear in
 Shop, New Arrivals, their relevant existing collections and the latest
 artworks on the homepage. Initially the generated title/description is English;
 existing translated static catalog pages remain unchanged.
@@ -229,3 +227,14 @@ Cancún time (rounded up to the next minute), with the remaining available
 time slots following it and seven Pins per day at most. If that crosses
 midnight the first date will be tomorrow. Download the CSV shortly before
 importing it; the program recalculates the five-hour offset at export.
+
+### Bedroom mockup
+
+In the Pinterest generator select Mockup room: Auto, Living room, Bedroom,
+or Both rooms. Auto chooses the bedroom for the wall-art-above-bed search
+focus and the living room otherwise. Artwork + both rooms creates three
+Pins from one paid artwork request, placing all three on different days.
+Use Create bedroom mockup on existing saved artworks without another API
+request. Bedroom mockups target Bedroom Wall Art and wall art above bed,
+and each room version also appears on the published product preview.
+Existing living-room mockups retain their IDs and URLs. No new SQL migration.

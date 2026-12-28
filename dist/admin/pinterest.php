@@ -28,7 +28,9 @@ try {
             } elseif ($action === 'save_mockup') {
                 if (!$ai) throw new DomainException('Configure image storage first.');
                 if (!is_string($_POST['source']??null)) throw new DomainException('Invalid source artwork.');
-                echo json_encode(['row'=>pinterest_ai_save_mockup($ai,$_POST['source'],$_FILES['image']??[])],JSON_THROW_ON_ERROR);
+                $room=$_POST['room']??'living-room';
+                if (!is_string($room)) throw new DomainException('Invalid mockup room.');
+                echo json_encode(['row'=>pinterest_ai_save_mockup($ai,$_POST['source'],$_FILES['image']??[],$room)],JSON_THROW_ON_ERROR);
             } elseif ($action === 'publish_product_preview') {
                 if (!is_string($_POST['source']??null)) throw new DomainException('Invalid source artwork.');
                 echo json_encode(publish_pinterest_product($_POST['source']),JSON_THROW_ON_ERROR);
@@ -135,7 +137,7 @@ try {
             <h2>AI artwork generator</h2>
             <span id="pin-ai-usage" class="pin-note"><?= $ai ? e($remaining.' / '.$ai['limit'].' generation attempts remaining today') : 'API not configured' ?></span>
         </div>
-        <p>Create up to seven original vertical artworks at a time. Auto selects a relevant category for each subject. Add the artwork, a living-room mockup, or both. Mockups reuse the same artwork without another paid image request.</p>
+        <p>Create up to seven original vertical artworks at a time. Auto selects a relevant category for each subject. Choose the artwork, a living-room or bedroom mockup, or both room settings. Mockups reuse the same artwork without another paid image request.</p>
         <?php if (!$ai): ?>
         <div class="sa-message">To activate generation, run <code>sudo php8.3 bin/configure-pinterest-ai.php</code> on the server with your OpenAI API key, then reload this page.</div>
         <?php endif; ?>
@@ -147,7 +149,8 @@ try {
                 <?php endforeach; ?>
             </select></label>
             <label class="sa-field">Image quality<select id="pin-ai-quality"><option value="low">Low (economy)</option><option value="medium" selected>Medium</option><option value="high">High (higher cost)</option></select></label>
-            <label class="sa-field pin-wide">Pin versions<select id="pin-ai-mode"><option value="both" selected>Artwork + mockup (2 Pins per creation)</option><option value="artwork">Artwork only</option><option value="mockup">Mockup only</option></select></label>
+            <label class="sa-field pin-wide">Pin versions<select id="pin-ai-mode"><option value="both" selected>Artwork + mockup(s)</option><option value="artwork">Artwork only</option><option value="mockup">Mockup only</option></select></label>
+            <label class="sa-field pin-wide">Mockup room<select id="pin-ai-room"><option value="auto" selected>Auto — bedroom for above-bed searches; otherwise living room</option><option value="living-room">Living room · sofa</option><option value="bedroom">Bedroom · bed</option><option value="both">Both rooms · two mockups</option></select></label>
             <label class="sa-field pin-wide">Pinterest search focus (search estimates supplied by Sophia Art House)<select id="pin-ai-focus">
                 <?php foreach (pinterest_ai_focuses() as $value=>$seo): ?>
                 <option value="<?=e($value)?>" <?= $value==='prints'?'selected':'' ?>><?=e($seo['keyword'].' · '.$seo['volume'])?></option>
@@ -166,7 +169,7 @@ try {
         <div class="sa-actions" style="margin-top:16px">
             <button type="button" id="pin-ai-generate" class="sa-button" <?= !$ai || !$remaining ? 'disabled' : '' ?>>Generate and add to batch</button>
         </div>
-        <p class="pin-note">Each artwork uses one paid OpenAI request. The mockup is free and uses a living-room template. Room-related search terms are used only for relevant Pins. Paired Pins are scheduled on different days. Generating subjects is free; images are generated only when you confirm. The draft does not publish automatically. Failed or timed-out requests count toward the daily safety limit; review the image library before retrying.</p>
+        <p class="pin-note">Each artwork uses one paid OpenAI request. The living-room and bedroom mockups reuse the same artwork at no additional image API cost. Room-related search terms are used only for relevant Pins. Paired Pins are scheduled on different days. Generating subjects is free; images are generated only when you confirm. The draft does not publish automatically. Failed or timed-out requests count toward the daily safety limit; review the image library before retrying.</p>
         <p id="pin-ai-status" class="pin-status" role="status" aria-live="polite"></p>
     </section>
     <section class="sa-card">
@@ -174,7 +177,7 @@ try {
         <?php if (!$productsReady): ?><p class="pin-note">To add artworks to the shop, run <code>php8.3 bin/install-product-previews.php</code> on the server once.</p><?php endif; ?>
         <div class="pin-filter"><label class="sa-field">Search artworks, AI images or Journal<input id="pin-search" type="search" placeholder="Search by title or board"></label></div>
         <div id="pin-catalog" class="pin-catalog"></div>
-        <p class="pin-note">The library also includes the 300 most recent generated images. Add an original artwork to the shop as a $6.99 digital preview; an existing mockup is included automatically. No checkout or download is activated. Review every destination and promote only content that is ready to share.</p>
+        <p class="pin-note">The library also includes the 300 most recent generated images. Add an original artwork to the shop as a $6.99 digital preview; existing mockups are included automatically. No checkout or download is activated. Review every destination and promote only content that is ready to share.</p>
     </section>
     <section class="sa-card">
         <h2>Add original images</h2>
@@ -194,7 +197,8 @@ try {
     </section>
     <script type="application/json" id="pin-config"><?=json_encode($config, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR)?></script>
     <script src="/admin/pinterest-mockup-template.js?v=1" defer></script>
-    <script src="/admin/pinterest.js?v=7" defer></script>
+    <script src="/admin/pinterest-bedroom-template.js?v=1" defer></script>
+    <script src="/admin/pinterest.js?v=8" defer></script>
     <?php
     page_end();
 } catch (Throwable $ex) {

@@ -28,3 +28,8 @@ check(pinterest_ai_resolve_theme('auto','Landscape: a quiet lake')==='landscape'
 check(pinterest_ai_resolve_theme('floral','A flower')==='floral','Explicit theme preserved');
 check(pinterest_ai_mockup_board('botanical-monochrome')==='Botanical Wall Decor','Botanical mockup board');
 echo "Pinterest AI payload and validation tests passed (no API calls).\n";
+
+$source=str_repeat('a',32);
+check(pinterest_ai_mockup_id($source,'living-room')===substr(hash('sha256','sophia-living-room-mockup-v1:'.$source),0,32),'Existing living room IDs must not change');
+check(pinterest_ai_mockup_id($source,'bedroom')!==pinterest_ai_mockup_id($source,'living-room'),'Bedroom needs a separate image');
+rejects(fn()=>pinterest_ai_mockup_id($source,'unknown'));

@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { HEADERS, DAILY, MAX, slot, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, ownUrl, generateSubjects, subjectLines } = require('../dist/admin/pinterest.js');
+const { HEADERS, DAILY, MAX, slot, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, ownUrl, generateSubjects, subjectLines, mockupRooms, pinsPerArtwork } = require('../dist/admin/pinterest.js');
 const base='https://sophiaarthouse.com/';
 const start='2026-12-28';
 const first={image:base+'assets/prints/rose.webp',media:base+'uploads/blog/rose.jpg',title:'Rose "study"',board:'Vintage Botanical Prints',description:'Flower, vintage art',link:base+'art/rose/',keywords:'vintage, botanical'};
@@ -80,3 +80,18 @@ const pairedToday=prepare(pairs.slice(0,14),start,base,start,true,morning);
 assert.equal(pairedToday.length,14);
 assert.equal(new Set(pairedToday.map(r=>r[6])).size,14);
 console.log('Today: first slot five hours ahead, midnight rollover and remaining daily capacity passed.');
+
+assert.deepEqual(mockupRooms('both','auto','above-bed'),['bedroom']);
+assert.deepEqual(mockupRooms('both','auto','prints'),['living-room']);
+assert.deepEqual(mockupRooms('both','both','prints'),['living-room','bedroom']);
+assert.equal(pinsPerArtwork('both','both','prints'),3);
+assert.equal(pinsPerArtwork('artwork','both','prints'),1);
+assert.equal(pinsPerArtwork('mockup','both','prints'),2);
+const triple=batch.slice(0,195).map((r,i)=>({...r,pair_id:'art-'+Math.floor(i/3)}));
+const triplePlan=schedulePlan(triple);
+assert.equal(triplePlan.days,28);
+assert.equal(new Set(triplePlan.slots).size,195);
+for(let i=0;i<195;i+=3)assert.equal(new Set(triplePlan.slots.slice(i,i+3).map(j=>Math.floor(j/7))).size,3);
+const three=prepare(triple.slice(0,3),start,base,start,true,morning);
+assert.equal(three.length,3);
+console.log('Room selection, three Pins per artwork and distinct posting days passed.');

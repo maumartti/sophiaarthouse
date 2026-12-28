@@ -201,11 +201,20 @@
         }
         return result;
     }
+    function mockupRooms(mode,setting,focus) {
+        if(mode==='artwork')return [];
+        if(setting==='both')return ['living-room','bedroom'];
+        if(setting==='bedroom'||(setting==='auto'&&focus==='above-bed'))return ['bedroom'];
+        return ['living-room'];
+    }
+    function pinsPerArtwork(mode,setting,focus) {
+        return Number(mode!=='mockup')+mockupRooms(mode,setting,focus).length;
+    }
     function subjectLines(value) {
         return String(value||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
     }
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { HEADERS, DAILY, MAX, parseDay, slot, ownUrl, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, generateSubjects, subjectLines };
+        module.exports = { HEADERS, DAILY, MAX, parseDay, slot, ownUrl, schedulePlan, scheduleContext, planSlot, localDay, prepare, makeCsv, generateSubjects, subjectLines, mockupRooms, pinsPerArtwork };
         return;
     }
 
@@ -239,7 +248,7 @@
     }
     function setBusy(value) {
         busy = value;
-        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-ai-theme,#pin-ai-quality,#pin-ai-mode,#pin-ai-focus,#pin-ai-link,#pin-ai-subjects,#pin-ai-suggest,#pin-ai-generate,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
+        document.querySelectorAll('#pin-export,#pin-clear,#pin-add-all,#pin-upload,#pin-start,#pin-search,#pin-files,#pin-custom-board,#pin-custom-link,#pin-custom-description,#pin-custom-keywords,#pin-ai-theme,#pin-ai-quality,#pin-ai-mode,#pin-ai-room,#pin-ai-focus,#pin-ai-link,#pin-ai-subjects,#pin-ai-suggest,#pin-ai-generate,#pin-catalog button,#pin-queue input,#pin-queue textarea,#pin-queue button').forEach(el => el.disabled = value);
         if (!value) refresh();
     }
     function element(tag, className, content) {
@@ -275,18 +284,23 @@
             button.disabled = busy || rows.length >= MAX || selected.has(item.image);
             tile.append(img,element('strong','',item.title),element('small','',item.kind),button);
             if(item.variant==='artwork' && item.id && ai.enabled) {
-                const mock=btn('Create / add mockup',async()=>{
-                    if(busy||rows.length>=MAX)return;
-                    setBusy(true);
-                    try {
-                        const result=await createMockup(item);
-                        const added=add(result);persist();
-                        aiStatus(added?'Mockup saved and added to the batch. No image API charge.':'Mockup is already in the batch.');
-                    } catch(err){aiStatus(err.message,true);}
-                    finally{setBusy(false);}
-                });
-                mock.disabled=busy||rows.length>=MAX;
-                tile.append(mock);
+                for(const room of ['living-room','bedroom']){
+                    const label=room==='bedroom'?'Bedroom':'Living room';
+                    const existing=cfg.items.find(r=>r.variant==='mockup'&&r.pair_id===item.id&&(r.mockup_room||'living-room')===room);
+                    const already=existing&&selected.has(existing.image);
+                    const mock=btn(already?label+' mockup added':(existing?'Add ':'Create ')+label.toLowerCase()+' mockup',async()=>{
+                        if(busy||rows.length>=MAX)return;
+                        setBusy(true);
+                        try {
+                            const result=await createMockup(item,room);
+                            const added=add(result);persist();
+                            aiStatus(added?label+' mockup saved and added. No image API charge.':'Mockup is already in the batch.');
+                        } catch(err){aiStatus(err.message,true);}
+                        finally{setBusy(false);}
+                    });
+                    mock.disabled=busy||rows.length>=MAX||Boolean(already);
+                    tile.append(mock);
+                }
             }
             if(item.product_url){
                 const a=element('a','sa-button secondary','View product');a.href=item.product_url;a.target='_blank';a.rel='noopener noreferrer';
@@ -412,18 +426,21 @@
             image.src=url;
         });
     }
-    async function createMockup(art) {
-        const existing=cfg.items.find(item=>item.variant==='mockup'&&item.pair_id===art.id);
+    async function createMockup(art,roomName='living-room') {
+        if(!['living-room','bedroom'].includes(roomName))throw new Error('Invalid room setting.');
+        const existing=cfg.items.find(item=>item.variant==='mockup'&&item.pair_id===art.id&&(item.mockup_room||'living-room')===roomName);
         if(existing)return existing;
-        if(!window.SOPHIA_MOCKUP_BACKGROUND)throw new Error('The room template is missing. Reload this page.');
-        const [room,artwork]=await Promise.all([loadImage(window.SOPHIA_MOCKUP_BACKGROUND),loadImage(ownUrl(art.image,cfg.baseUrl,true))]);
+        const background=roomName==='bedroom'?window.SOPHIA_BEDROOM_MOCKUP_BACKGROUND:window.SOPHIA_MOCKUP_BACKGROUND;
+        if(!background)throw new Error('The room template is missing. Reload this page.');
+        const [room,artwork]=await Promise.all([loadImage(background),loadImage(ownUrl(art.image,cfg.baseUrl,true))]);
         const canvas=document.createElement('canvas');
         canvas.width=1024;canvas.height=1536;
         const ctx=canvas.getContext('2d');
         if(!ctx)throw new Error('This browser cannot create the mockup.');
         ctx.drawImage(room,0,0,1024,1536);
         // A subtle wooden frame, cream mat and shadow on the empty wall.
-        const x=235,y=105,w=554,h=820;
+        const bedroom=roomName==='bedroom';
+        const x=bedroom?265:235,y=105,w=bedroom?494:554,h=bedroom?740:820;
         ctx.save();
         ctx.shadowColor='rgba(39,29,20,.31)';ctx.shadowBlur=23;
         ctx.shadowOffsetX=9;ctx.shadowOffsetY=16;
@@ -433,12 +450,12 @@
         ctx.fillStyle=frame;ctx.fillRect(x,y,w,h);
         ctx.fillStyle='#4c3b2f';ctx.fillRect(x+12,y+12,w-24,h-24);
         ctx.fillStyle='#f7f1e4';ctx.fillRect(x+16,y+16,w-32,h-32);
-        const aw=478,ah=717,ax=(1024-aw)/2,ay=y+(h-ah)/2;
+        const aw=bedroom?426:478,ah=aw*1.5,ax=(1024-aw)/2,ay=y+(h-ah)/2;
         ctx.fillStyle='#b4a999';ctx.fillRect(ax-2,ay-2,aw+4,ah+4);
         ctx.drawImage(artwork,ax,ay,aw,ah);
         const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Mockup conversion failed.')),'image/jpeg',.9));
         const body=new FormData();
-        body.append('csrf',cfg.csrf);body.append('action','save_mockup');body.append('source',art.id);body.append('image',blob,'mockup.jpg');
+        body.append('csrf',cfg.csrf);body.append('action','save_mockup');body.append('source',art.id);body.append('room',roomName);body.append('image',blob,'mockup.jpg');
         const response=await fetch('/admin/pinterest.php',{method:'POST',body,credentials:'same-origin'});
         let data;
         try{data=await response.json();}catch{throw new Error('Could not save mockup. Reload the library and try Create / add mockup.');}
@@ -456,7 +473,9 @@
     function updateAI() {
         $('pin-ai-usage').textContent=ai.enabled ? ai.remaining+' / '+ai.limit+' generation attempts remaining today' : 'API not configured';
         const count=subjectLines($('pin-ai-subjects').value).length;
-        const pins=count*($('pin-ai-mode').value==='both'?2:1);
+        const mode=$('pin-ai-mode').value;
+        const pins=count*pinsPerArtwork(mode,$('pin-ai-room').value,$('pin-ai-focus').value);
+        $('pin-ai-room').disabled=busy||mode==='artwork';
         const generate=$('pin-ai-generate');
         generate.textContent=count>=1&&count<=7?'Generate '+count+(count===1?' artwork':' artworks')+' · '+pins+(pins===1?' Pin':' Pins'):'Generate and add to batch';
         const valid=count>=1&&count<=7;
@@ -469,6 +488,8 @@
     }
     $('pin-ai-subjects').addEventListener('input',updateAI);
     $('pin-ai-mode').addEventListener('change',updateAI);
+    $('pin-ai-room').addEventListener('change',updateAI);
+    $('pin-ai-focus').addEventListener('change',updateAI);
     $('pin-ai-suggest').addEventListener('click',()=>{
         if(busy)return;
         const used=[...cfg.items,...rows].map(r=>String(r.subject||r.title||'').split(' | ')[0]);
@@ -487,7 +508,9 @@
         if(!subjects.length||subjects.length>7) return aiStatus('Enter 1–7 subjects, one per line.',true);
         if(subjects.some(s=>[...s].length<3||[...s].length>110||/^[=+\-@]/.test(s)) || new Set(subjects.map(s=>s.toLowerCase())).size!==subjects.length) return aiStatus('Use distinct subjects between 3 and 110 characters.',true);
         if(subjects.length>ai.remaining) return aiStatus('You only have '+ai.remaining+' generation attempts remaining today.',true);
-        const pinCount=subjects.length*(mode==='both'?2:1);
+        const roomSetting=$('pin-ai-room').value;
+        const rooms=mockupRooms(mode,roomSetting,focus);
+        const pinCount=subjects.length*pinsPerArtwork(mode,roomSetting,focus);
         if(rows.length+pinCount>MAX) return aiStatus('There is not enough room in this batch.',true);
         try { ownUrl(link,cfg.baseUrl); if(!link) throw new Error('Enter a public destination URL.'); }
         catch(err){return aiStatus(err.message,true);}
@@ -514,9 +537,9 @@
                     if(!add(row))throw new Error('Artwork saved, but not added. Find it in the library.');
                     persist();
                 }
-                if(mode!=='artwork'){
-                    aiStatus('Creating room mockup for '+subject+' (no extra API charge)…');
-                    const mock=await createMockup(row);
+                for(const room of rooms){
+                    aiStatus('Creating '+room+' mockup for '+subject+' (no extra API charge)…');
+                    const mock=await createMockup(row,room);
                     if(!add(mock))throw new Error('Mockup saved, but not added. Find it in the library.');
                     persist();
                 }
@@ -525,7 +548,7 @@
             aiStatus(count+' artworks created; '+pinCount+' Pins added to the draft. Review the images and text before exporting.');
         } catch(err) {
             $('pin-ai-subjects').value=subjects.slice(count).join('\n');
-            aiStatus(count+' artworks saved before an error: '+err.message+(count>0?' Use Create / add mockup on a saved artwork to finish it without paying again.':''),true);
+            aiStatus(count+' artworks saved before an error: '+err.message+(count>0?' Use the room mockup buttons on a saved artwork to finish it without paying again.':''),true);
         } finally {setBusy(false);}
     });
 

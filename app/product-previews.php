@@ -27,8 +27,8 @@ function preview_product_image(string $id): ?string {
     if (!preg_match('/^[a-f0-9]{32}$/D',$id)) return null;
     return is_file(config()['public_upload_dir'].'/'.$id.'.jpg') ? '/uploads/blog/'.$id.'.jpg' : null;
 }
-function preview_product_mockup(string $id): ?string {
-    return preview_product_image(substr(hash('sha256','sophia-living-room-mockup-v1:'.$id),0,32));
+function preview_product_mockup(string $id,string $room='living-room'): ?string {
+    return preview_product_image(pinterest_ai_mockup_id($id,$room));
 }
 function preview_product_from_row(array $p): ?array {
     $image=preview_product_image($p['source_id']);
@@ -38,7 +38,7 @@ function preview_product_from_row(array $p): ?array {
         'style'=>'Art print','price'=>((int)$p['price_cents'])/100,
         'currency'=>$p['currency'],'categories'=>array_values(array_filter(explode(',',$p['category_slugs']??''))),
         'format'=>'digital-preview','aspect'=>'portrait','width'=>1024,'height'=>1536,
-        'image'=>$image,'mockup'=>preview_product_mockup($p['source_id']),
+        'image'=>$image,'mockup'=>preview_product_mockup($p['source_id']),'bedroom_mockup'=>preview_product_mockup($p['source_id'],'bedroom'),
         'url'=>preview_product_path($p['slug']),'updated_at'=>$p['updated_at'],
     ];
 }
