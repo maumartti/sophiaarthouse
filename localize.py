@@ -63,7 +63,7 @@ def generate_locales(base, out, pages, data, langs, domain, articles, seo):
             return loc_cat(path.split('/')[-1],lang)
         if path.startswith('art/'):
             p=prods[path.split('/')[-1]]
-            return p['name']+' — '+tr(p['style'],lang)+' · '+tr('art print',lang),products[p['slug']][lang]
+            return (tr(p['name'],lang) if p.get('format')=='digital-preview' else p['name']+' — '+tr(p['style'],lang)+' · '+tr('art print',lang)),products[p['slug']][lang]
         if path.startswith('journal/'):
             a=arts[path.split('/')[-1]]
             return tr(a['title'],lang),tr(a['desc'],lang)
@@ -129,7 +129,7 @@ def generate_locales(base, out, pages, data, langs, domain, articles, seo):
     def translate_palette(p,lang):
         if lang=='en':return p
         return ' · '.join(palette.get(x,'|'.join([x]*5)).split('|')[codes.index(lang)-1] for x in p.split(' · '))
-    messages={'save':'Save','removeFavorite':'Remove from favorites:','view':'View','artwork':'artwork','artworks':'artworks','from':'From','print':'art print','matching':'matching','added':'Added to your preview bag.','viewBag':'View bag','qty':'Qty','remove':'Remove','quantity':'Quantity','quantityFor':'Quantity for','unframed':'Unframed print concept','emptyBag':'Your shopping bag is empty.','browseArt':'Browse art','inches':'in'}
+    messages={'digitalPreview':'Digital download preview','comingSoon':'Coming soon','save':'Save','removeFavorite':'Remove from favorites:','view':'View','artwork':'artwork','artworks':'artworks','from':'From','print':'art print','matching':'matching','added':'Added to your preview bag.','viewBag':'View bag','qty':'Qty','remove':'Remove','quantity':'Quantity','quantityFor':'Quantity for','unframed':'Unframed print concept','emptyBag':'Your shopping bag is empty.','browseArt':'Browse art','inches':'in'}
     locales={'en':'en_US','es':'es_ES','it':'it_IT','fr':'fr_FR','de':'de_DE','pt':'pt_BR'}
     for lang in codes:
         loc=copy.deepcopy(data)
@@ -137,7 +137,7 @@ def generate_locales(base, out, pages, data, langs, domain, articles, seo):
             if lang!='en':
                 c['name'],c['description']=loc_cat(c['slug'],lang);c['short']=tr(c['short'],lang)
         for p in loc['products']:
-            if lang!='en':p['description']=products[p['slug']][lang];p['style']=tr(p['style'],lang);p['palette']=translate_palette(p['palette'],lang)
+            if lang!='en':p['description']=products[p['slug']][lang];p['style']=tr(p['style'],lang);p['palette']=translate_palette(p['palette'],lang);p['name']=tr(p['name'],lang)
             p['searchTerms']=' '.join(x['name']+' '+x['short'] for x in loc['categories'] if x['slug'] in p['categories'])
         datadir=out/(lang if lang!='en' else '');datadir.mkdir(exist_ok=True)
         (datadir/'catalog-data.js').write_text('window.SOPHIA_CATALOG = '+json.dumps(loc,ensure_ascii=False,separators=(',',':'))+';\nwindow.SOPHIA_UI = '+json.dumps({k:tr(v,lang) for k,v in messages.items()},ensure_ascii=False)+';\n')

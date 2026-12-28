@@ -57,3 +57,6 @@ AI-generated and provided as web-resolution previews, not print-ready masters
 or historical originals. Print samples and production-resolution artwork,
 supplier, materials and delivery must be confirmed before enabling sales.
 The lavender plate uses portrait 2:3 sizing; the other new prints are square.
+
+### Digital botanical series
+Five original AI-generated botanical illustrations now have localized, indexable gallery preview pages. The preview pages show a digital download concept, without a price, offer, checkout or downloadable master. WebP previews are 640 × 960 pixels. The /products/ paths used in Pinterest redirect to the canonical /art/ pages. The full-resolution digital files and commerce must be prepared separately before accepting orders.

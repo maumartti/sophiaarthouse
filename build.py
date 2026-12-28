@@ -20,7 +20,7 @@ def cat_url(c):return '/collections/'+c['slug']+'/'
 def image(p,cls='',lazy=True):
  portrait=p.get('aspect')=='portrait'
  if portrait: cls=(cls+' portrait-print').strip()
- width,height=(1024,1536) if portrait else (512,512)
+ width,height=(p.get('width',1024),p.get('height',1536)) if portrait else (512,512)
  return f'<img class="{esc(cls)}" src="/assets/prints/{p["slug"]}.webp" alt="{esc(p["name"]+" — "+p["style"].lower()+" artwork")}" width="{width}" height="{height}" {"loading=\"lazy\"" if lazy else "fetchpriority=\"high\""}>'
 def link(label,url,klass=''):return f'<a class="{klass}" href="{url}">{esc(label)}</a>'
 LOGO='<a class="wordmark brand-lockup" href="/" aria-label="Sophia Art House home"><img src="/assets/sophia-logo.webp" alt="Sophia Art House" width="2172" height="724"></a>'
@@ -39,7 +39,7 @@ def head():
 def footer():
  return f'''<footer><div class="main-width footer-grid"><div class="footer-brand">{LOGO}<p>Art for a more beautiful everyday.</p><span class="footer-note">Storefront preview · USD</span></div><div><h3>Explore</h3><a href="/shop/">Shop all art</a><a href="/collections/">Collections</a><a href="/collections/vintage-botanical-prints/">Vintage Botanical</a><a href="/new-arrivals/">New arrivals</a><a href="/journal/">The journal</a><a href="/artists/">For artists</a></div><div><h3>Information</h3><a href="/about/">About Sophia</a><a href="/faq/">Frequently asked questions</a><a href="/shipping-returns/">Shipping &amp; returns</a><a href="/contact/">Contact</a></div><div><h3>Your gallery</h3><a href="/favorites/">Saved artworks</a><a href="/cart/">Shopping bag</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></div></div><div class="main-width footer-bottom">© 2026 Sophia Art House <span>Independent gallery concept · Preview</span></div></footer>'''
 def indexable(path):
- return path in {'','collections','about','journal'} or path.startswith('collections/') or path.startswith('journal/')
+ return (path.startswith('art/') and BY.get(path.split('/')[-1],{}).get('format')=='digital-preview') or path in {'','collections','about','journal'} or path.startswith('collections/') or path.startswith('journal/')
 def url(path,lang='en'):
  return DOMAIN + ('/'+lang if lang!='en' else '') + ('/'+path.strip('/')+'/' if path.strip('/') else '/')
 def page_kind(path):
@@ -61,7 +61,10 @@ def page(path,title,desc,body,extra='',classes=''):
 def crumbs(items):
  return '<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a>'+''.join(f'<span aria-hidden="true">/</span>{link(t,u) if u else f"<span aria-current=\"page\">{esc(t)}</span>"}' for t,u in items)+'</nav>'
 def card(p):
- return f'''<article class="product-card" data-product-card data-slug="{p['slug']}" data-price="{p['price']}" data-name="{esc(p['name'])}"><div class="product-visual"><a class="product-image" href="{product_url(p)}" aria-label="View {esc(p['name'])}">{image(p,'print-image')}</a><button class="favorite-button" data-favorite="{p['slug']}" aria-label="Save {esc(p['name'])}" aria-pressed="false">{ICONS['heart']}</button></div><div class="product-info"><div><h3><a class="product-title" href="{product_url(p)}">{esc(p['name'])}</a></h3><p class="product-meta">{esc(p['style'])} art print</p></div><span class="price">From {fmt(p['price'])}</span></div></article>'''
+ digital=p.get('format')=='digital-preview'
+ meta='Digital download preview' if digital else p['style']+' art print'
+ price='Coming soon' if digital else 'From '+fmt(p['price'])
+ return f'''<article class="product-card" data-product-card data-slug="{p['slug']}" data-price="{'' if digital else p['price']}" data-name="{esc(p['name'])}"><div class="product-visual"><a class="product-image" href="{product_url(p)}" aria-label="View {esc(p['name'])}">{image(p,'print-image')}</a><button class="favorite-button" data-favorite="{p['slug']}" aria-label="Save {esc(p['name'])}" aria-pressed="false">{ICONS['heart']}</button></div><div class="product-info"><div><h3><a class="product-title" href="{product_url(p)}">{esc(p['name'])}</a></h3><p class="product-meta">{esc(meta)}</p></div><span class="price">{esc(price)}</span></div></article>'''
 def grid(items,ident=''):
  return f'<div class="product-grid"{f" id=\"{ident}\"" if ident else ""}>'+''.join(card(p) for p in items)+'</div>'
 def catcard(c):
@@ -76,7 +79,7 @@ def sortbar(count):
  return f'<div class="catalog-toolbar"><p id="resultCount">{count} artworks</p><label for="sort">Sort by <select id="sort"><option value="featured">Featured</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name">Name A–Z</option></select></label></div>'
 # Home
 BOTANICAL=CAT['vintage-botanical-prints']
-featured=[BY[s] for s in ['english-lavender-study','wild-rose-study','midnight-fern','tropical-palm-study','rosemary-study','fern-atlas']]
+featured=[BY[s] for s in ['vintage-artichoke-botanical-print','vintage-maidenhair-fern-botanical-print','vintage-monkey-orchid-botanical-print','himalayan-blue-poppy','rosa-gallica-study','english-lavender-study']]
 home=f'''<section class="hero main-width botanical-home-hero"><div class="hero-content"><p class="eyebrow"><span></span> The Botanical Archive</p><h1>Vintage botanical<br><em>prints.</em></h1><p class="hero-description">Discover flowers, ferns, palms and herbs in our new collection of vintage-inspired botanical art. Timeless nature studies for the walls you live with.</p><a class="button" href="{cat_url(BOTANICAL)}">Explore botanical prints</a></div><div class="hero-image"><img src="/assets/botanical-hero.webp" alt="Styled interior with three vintage-inspired botanical art prints" width="1536" height="1024" fetchpriority="high"><span class="hero-caption">Styling inspiration · Frames not included</span></div></section>
 <section class="art-section botanical-featured"><div class="main-width section">{section_heading("The Botanical Archive","Vintage botanical art prints",("View all botanical prints",cat_url(BOTANICAL)))}{grid(featured)}{note()}</div></section>
 <section class="collections section main-width">{section_heading("Find your aesthetic","Explore by collection",("View all collections","/collections/"))}<div class="collection-grid">{''.join(catcard(c) for c in CATS[1:5])}</div></section>
@@ -106,6 +109,11 @@ for c in CATS:
 # Individual product
 for p in PRODS:
  c=CAT[p['categories'][0]]
+ if p.get('format')=='digital-preview':
+  related=[q for q in reversed(PRODS) if q!=p and q.get('format')=='digital-preview'][:3]
+  body=f"""<div class="main-width">{crumbs([('Shop Art','/shop/'),(c['short'],cat_url(c)),(p['name'],None)])}<section class="product-layout"><div class="product-gallery"><div class="product-main-image">{image(p,'product-large',False)}</div><p class="image-credit">AI-generated artwork · Gallery preview</p></div><div class="product-details"><p class="eyebrow">Digital download preview</p><h1>{esc(p['name'])}</h1><p class="product-description">{esc(p['description'])}</p><p class="palette">{esc(p['palette'])}</p><div class="preview-callout"><strong>Coming soon</strong><p>High-resolution files, final sizes and pricing are being prepared. Downloads and purchases are not available yet.</p></div><button class="button digital-save" type="button" data-favorite="{p['slug']}" aria-label="Save {esc(p['name'])}" aria-pressed="false">{ICONS['heart']} <span>Save artwork</span></button><details open><summary>About this artwork</summary><p>Designed for printable wall art. This is newly created AI-generated decorative artwork, not a historical or scientific plate.</p></details><details open><summary>Digital format</summary><p>A digital file is planned, not a physical poster or frame.</p></details><div class="product-tags">{''.join(link(CAT[x]['short'],cat_url(CAT[x]),'filter') for x in p['categories'])}</div></div></section></div><section class="art-section"><div class="main-width section">{section_heading("You might also like","More to discover")}{grid(related)}{note()}</div></section>"""
+  page('art/'+p['slug'],p['name'],p['description'],body)
+  continue
  portrait=p.get('aspect')=='portrait'
  size_options=(('8x12',0),('12x18',10),('16x24',20),('20x30',32)) if portrait else (('8x8',0),('12x12',10),('16x16',20),('20x20',32))
  options=''.join(f'<option value="{key}" data-extra="{extra}">{key.replace("x"," × ")} inches'+(f' (+${extra})' if extra else '')+'</option>' for key,extra in size_options)
@@ -152,4 +160,16 @@ for a in ARTICLES:
 # Add multilingual SEO metadata and static localized pages.
 from localize import generate_locales
 generate_locales(BASE, OUT, PAGE_DATA, DATA, LANGS, DOMAIN, ARTICLES, SEO)
+# Preserve links already used for Pinterest; the canonical artwork route is /art/.
+for p in PRODS:
+ if p.get('format')!='digital-preview':continue
+ aliases=[p['slug']]
+ if p['slug']=='rosa-gallica-study': aliases.extend(['vintage-rosa-gallica-botanical-print','vintage-red-rose-botanical-print'])
+ if p['slug']=='himalayan-blue-poppy': aliases.append('vintage-himalayan-blue-poppy-botanical-print')
+ for slug in aliases:
+  target='/art/'+p['slug']+'/'
+  f=OUT/'products'/slug/'index.html'
+  f.parent.mkdir(parents=True,exist_ok=True)
+  f.write_text(f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,follow"><title>{esc(p["name"])} | Sophia Art House</title><link rel="canonical" href="{DOMAIN+target}"><meta http-equiv="refresh" content="0; url={target}"></head><body><a href="{target}">View {esc(p["name"])}</a></body></html>',encoding='utf-8')
+
 print(f"Generated {sum(1 for _ in OUT.rglob('index.html'))} pages")
