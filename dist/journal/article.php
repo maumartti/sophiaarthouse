@@ -26,9 +26,36 @@ try {
     $schema=['@context'=>'https://schema.org','@type'=>'BlogPosting','headline'=>$post['title'],'description'=>$desc,'image'=>$schemaImages,'datePublished'=>str_replace(' ','T',$post['published_at']).'Z','dateModified'=>str_replace(' ','T',$post['updated_at']).'Z','inLanguage'=>$lang,'author'=>['@type'=>'Organization','name'=>'Sophia Art House'],'publisher'=>['@type'=>'Organization','name'=>'Sophia Art House'],'mainEntityOfPage'=>$url];
     $head='<!doctype html><html lang="'.e($lang).'"><head>'.analytics_head().'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.e($title).' | Sophia Art House</title><meta name="description" content="'.e($desc).'"><meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="'.e($url).'">'.$alternate.'<meta property="og:type" content="article"><meta property="og:title" content="'.e($title).'"><meta property="og:description" content="'.e($desc).'"><meta property="og:image" content="'.e($image).'"><meta property="og:url" content="'.e($url).'"><link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/backend.css"><script type="application/ld+json">'.json_encode($schema,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).'</script></head>';
     $body='<main id="main"><article class="main-width article-page"><nav class="breadcrumbs"><a href="'.e(journal_url($lang)).'">Journal</a><span>/</span><span>'.e($post['title']).'</span></nav><div class="article-lead"><p class="eyebrow">'.e($post['category_name']??'Journal').'</p><h1>'.e($post['title']).'</h1><p>'.e($post['excerpt']).'</p><p class="article-byline">Sophia Art House · <time datetime="'.e(substr($post['published_at'],0,10)).'">'.e(substr($post['published_at'],0,10)).'</time></p></div>'.$coverMarkup.'<div class="prose article-body">'.$packMarkup.render_blog_content($content,$hasPack?$anchor:null).($hasPack?'<p><a class="sa-button" href="#'.e($anchor).'">Get the complete free printable set</a></p>':'').'<p><a class="button" href="'.e(journal_url($lang)).'">More from the Journal</a></p></div></article></main>';
-    // Pinterest's Save button should use the article's canonical URL with explicit attribution.
+    // Give every image its own Pinterest description; keep the article destination and analytics attribution.
     $pinUrl=$url.(str_contains($url,'?')?'&':'?').'utm_source=pinterest&utm_medium=social';
-    $body=str_replace('<img ', '<img data-pin-url="'.e($pinUrl).'" ', $body);
+    $pinDetails=[];
+    $sectionText='';
+    foreach (preg_split('/\r\n|\r|\n/', $content) as $line) {
+        $line=trim($line);
+        if ($img=blog_inline_image($line)) {
+            $pinDetails[$img['path']]=$sectionText;
+            $sectionText='';
+        } elseif (preg_match('/^#{2,3}\s+/', $line)) {
+            $sectionText='';
+        } elseif ($line!=='' && !preg_match('/^[-*]\s+/', $line)) {
+            // Use the nearby editorial copy when present, without Markdown formatting.
+            $sectionText=preg_replace('/\[([^\]]+)\]\([^)]*\)/', '$1', str_replace('**','',$line));
+        }
+    }
+    $body=preg_replace_callback('~<img\b[^>]*>~i', static function(array $m) use ($pinUrl,$pinDetails,$title,$desc,$coverPath): string {
+        $tag=$m[0];
+        $decode=static fn(string $value): string => html_entity_decode($value,ENT_QUOTES|ENT_HTML5,'UTF-8');
+        $alt=preg_match('~\salt="([^"]*)"~i',$tag,$match)?trim($decode($match[1])):'';
+        $path=preg_match('~\ssrc="([^"]*)"~i',$tag,$match)?$decode($match[1]):'';
+        $parts=[];
+        foreach ([$alt, $path===$coverPath?$desc:($pinDetails[$path]??''), $title] as $value) {
+            $value=trim(preg_replace('/\s+/u',' ',(string)$value)??'');
+            if ($value!=='' && !in_array($value,$parts,true)) $parts[]=$value;
+        }
+        $description=implode(' — ',$parts);
+        if (mb_strlen($description,'UTF-8')>500) $description=mb_substr($description,0,499,'UTF-8').'…';
+        return '<img data-pin-url="'.e($pinUrl).'" data-pin-description="'.e($description).'"'.substr($tag,4);
+    },$body)??$body;
     $template=blog_template($lang);
     $template=preg_replace('~^.*?</head>~s', '',$template,1);
     $template=preg_replace_callback('~<main id="main">.*?</main>~s',fn()=>$body,$template,1);
