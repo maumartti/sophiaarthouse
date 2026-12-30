@@ -43,7 +43,7 @@ try {
     $jobs=pc_ready()?q('SELECT c.id,c.settings_json,c.updated_at,p.title,p.status FROM pinterest_collections c LEFT JOIN blog_posts p ON p.id=c.post_id WHERE c.owner_id=? ORDER BY c.updated_at DESC LIMIT 100',[$owner])->fetchAll():[];
     page_start('Pinterest collections');
 ?>
-<link rel="stylesheet" href="/admin/pinterest-collections.css?v=5">
+<link rel="stylesheet" href="/admin/pinterest-collections.css?v=6">
 <nav class="sa-nav">
     <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a class="active" href="/admin/pinterest.php">Pinterest</a>
 </nav>

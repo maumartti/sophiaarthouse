@@ -84,6 +84,7 @@ function pc_dependencies(): array {
     if(!class_exists('ZipArchive'))$errors[]='Install php8.3-zip.';
     if(!is_readable(pc_font())||!is_readable(pc_font(false))||!is_readable('/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'))$errors[]='Install fonts-dejavu-core.';
     if(!pc_cover_renderer()||!function_exists('proc_open'))$errors[]='Install librsvg2-bin and enable PHP proc_open for the nine cover designs.';
+    if(!is_readable(pc_cover_font_config())||!is_readable(pc_cover_font_path('Nunito-Bold'))||!is_readable(pc_cover_font_path('Caveat-Bold')))$errors[]='Update the website files to include the bundled rounded cover fonts.';
     if(!function_exists('imagecreatefrompng'))$errors[]='Install PHP GD with PNG support.';
     foreach([config()['public_upload_dir'],'/var/lib/sophiaarthouse/pinterest-ai'] as $dir)if(!is_dir($dir)||!is_writable($dir))$errors[]='Repair Pinterest storage using bin/configure-pinterest-ai.php --repair-storage.';
     return array_values(array_unique($errors));

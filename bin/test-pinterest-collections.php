@@ -103,7 +103,15 @@ pc_test(pc_cover_sticker_lines('pages',7)===['7 PRINTABLE','PAGES'],'Sticker use
 foreach(pc_cover_templates() as $id=>$template){
     $svg=(string)file_get_contents(dirname(__DIR__).'/content/cover-templates/'.$id.'.svg');
     if(pc_cover_monochrome($id)){
-        pc_test(str_contains($svg,'>Aesthetic</text>')&&str_contains($svg,'>COLORING PAGES</text>'),'English aesthetic copy');
+        pc_test(str_contains($svg,'>Aesthetic</text>')&&str_contains($svg,'>COLORING</text>')&&str_contains($svg,'>PAGES</text>'),'English aesthetic copy');
+        pc_test(!str_contains($svg,'>FREE</text>')&&str_contains($svg,'font-family="Nunito"')&&str_contains($svg,'font-family="Caveat"'),'Rounded lettering without free label');
+        pc_test(substr_count($svg,'{{COUNT}}')===2,'Black silhouette below white number fill');
+        pc_test(is_readable(pc_cover_font_config())&&is_readable(pc_cover_font_path('Nunito-Bold'))&&is_readable(pc_cover_font_path('Caveat-Bold')),'Bundled cover fonts and config');
+        if(function_exists('imagettfbbox')){
+            $subject=pc_cover_rounded_subject_svg('For kids');
+            pc_test(substr_count($subject,'>FOR KIDS</text>')===2&&str_contains($subject,'font-family="Nunito"'),'Rounded outlined subject uses two paint layers');
+            pc_test(str_contains(pc_cover_rounded_subject_svg('Cats & Dogs'),'CATS &amp; DOGS'),'Rounded subject XML escapes special characters');
+        }
         pc_test(pc_cover_extra_svg($svg,$id,$all[0],pc_cover_palette_for($id,'monochrome'),20)===$svg,'Never add color treatments to Aesthetic Ink');
         continue;
     }

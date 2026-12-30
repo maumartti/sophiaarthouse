@@ -13,7 +13,7 @@ function pc_cover_templates(): array {
         'comic-ticket'=>['name'=>'Comic Ticket','art'=>4,'subject_y'=>752,'subject_size'=>58,'subject_color'=>'INK','serif'=>false],
         'paper-spotlight'=>['name'=>'Paper Spotlight','art'=>3,'subject_y'=>251,'subject_size'=>62,'subject_color'=>'LIGHT','serif'=>false],
         'groovy-ribbon'=>['name'=>'Groovy Ribbon','art'=>3,'subject_y'=>1146,'subject_size'=>60,'subject_color'=>'LIGHT','serif'=>false],
-        'aesthetic-ink'=>['name'=>'Aesthetic Ink · Black & White','art'=>3,'subject_y'=>635,'subject_size'=>66,'subject_color'=>'INK','serif'=>false],
+        'aesthetic-ink'=>['name'=>'Aesthetic Ink · Black & White','art'=>3,'subject_y'=>705,'subject_size'=>83,'subject_color'=>'INK','serif'=>false],
     ];
 }
 
@@ -160,6 +160,45 @@ function pc_cover_measure(string $text,int $px,string $font): float {
     $box=imagettfbbox($px*0.75,0,$font,$text);
     return $box?max($box[0],$box[2],$box[4],$box[6])-min($box[0],$box[2],$box[4],$box[6]):INF;
 }
+// The approved rounded lettering uses bundled OFL fonts. A scoped
+// Fontconfig file makes them available to the SVG renderer without installing
+// fonts globally on the hosting server.
+function pc_cover_font_config(): string {
+    return dirname(__DIR__).'/content/cover-templates/fonts.conf';
+}
+function pc_cover_font_path(string $font): string {
+    return dirname(__DIR__).'/content/cover-templates/fonts/'.$font.'.ttf';
+}
+function pc_cover_rounded_subject_svg(string $subject): string {
+    $font=pc_cover_font_path('Nunito-Bold');
+    if(!is_readable($font))throw new DomainException('The bundled cover font is missing. Update the website files.');
+    $subject=mb_strtoupper($subject);
+    $width=790;$size=83;$lines=[$subject];
+    // Use a large, single line whenever possible; longer subjects have two
+    // smaller lines in the reserved strip above the illustration.
+    while($size>48&&pc_cover_measure($subject,$size,$font)>$width)$size--;
+    if(pc_cover_measure($subject,$size,$font)>$width){
+        $words=preg_split('/\s+/u',$subject)?:[$subject];$best=INF;
+        for($i=1;$i<count($words);$i++){
+            $a=implode(' ',array_slice($words,0,$i));$b=implode(' ',array_slice($words,$i));
+            $max=max(pc_cover_measure($a,38,$font),pc_cover_measure($b,38,$font));
+            if($max<$best){$best=$max;$lines=[$a,$b];}
+        }
+        if(count($lines)>1)$size=38;
+        while($size>13&&max(array_map(static fn($line)=>pc_cover_measure($line,$size,$font),$lines))>$width)$size--;
+    }
+    $svg='';$stroke=round(max(1.5,$size*(6.975/83)),3);
+    foreach($lines as $i=>$line){
+        $y=count($lines)>1?665+$i*40:705;
+        $attributes=' x="500" y="'.$y.'" font-family="Nunito" font-size="'.$size.'" font-weight="700" text-anchor="middle"';
+        $text=pc_cover_xml($line);
+        // Black silhouette behind a clean white fill: no overlap strokes
+        // appear within the rounded letters or their joins.
+        $svg.='<g><text'.$attributes.' fill="#161616" stroke="#161616" stroke-width="'.$stroke.'" stroke-linejoin="round">'.$text.'</text>'
+            .'<text'.$attributes.' fill="#FFFFFF">'.$text.'</text></g>';
+    }
+    return $svg;
+}
 function pc_cover_subject_svg(string $subject,array $template,array $palette): string {
     $serif=$template['serif'];
     $family=$serif?'DejaVu Serif':'DejaVu Sans';
@@ -193,7 +232,7 @@ function pc_cover_svg(array $choice,array $job,int $variant,array $art,?bool &$c
     if(!is_string($svg))throw new DomainException('Cover template could not be loaded.');
     $pin=$job['plan']['pins'][$variant];$count=count($job['drawings']);
     $subject=pc_cover_subject($pin['headline'],$job['plan']['title'],$count,pc_cover_monochrome($style));
-    $vars=['{{COUNT}}'=>(string)$count,'{{SUBJECT}}'=>pc_cover_subject_svg($subject,$template,$palette)];
+    $vars=['{{COUNT}}'=>(string)$count,'{{SUBJECT}}'=>pc_cover_monochrome($style)?pc_cover_rounded_subject_svg($subject):pc_cover_subject_svg($subject,$template,$palette)];
     foreach($palette as $key=>$value)$vars['{{'.$key.'}}']=$value;
     foreach($art as $i=>$index){
         $drawing=$job['drawings'][$index]??null;
@@ -228,7 +267,7 @@ function pc_cover_renderer(): ?string {
     foreach(['/usr/bin/rsvg-convert','/usr/bin/inkscape'] as $bin)if(is_executable($bin))return $bin;
     return null;
 }
-function pc_cover_rasterize(string $svg) {
+function pc_cover_rasterize(string $svg,bool $rounded=false) {
     $renderer=pc_cover_renderer();
     if(!$renderer||!function_exists('proc_open'))throw new DomainException('Install librsvg2-bin and enable PHP proc_open for cover rendering.');
     $dir='/var/lib/sophiaarthouse/pinterest-ai';$temp=tempnam($dir,'.cover-');
@@ -237,7 +276,16 @@ function pc_cover_rasterize(string $svg) {
     try{
         if(!rename($temp,$input)||file_put_contents($input,$svg,LOCK_EX)!==strlen($svg))throw new DomainException('Could not write the cover template.');
         $command=basename($renderer)==='rsvg-convert'?[$renderer,'--format=png','--width=1000','--height=1500','--output='.$output,$input]:[$renderer,'--export-type=png','--export-filename='.$output,$input];
-        $process=proc_open($command,[0=>['file','/dev/null','r'],1=>['file','/dev/null','w'],2=>['file','/dev/null','w']],$pipes,$dir);
+        $environment=null;
+        if($rounded){
+            $fontConfig=pc_cover_font_config();
+            if(!is_readable($fontConfig)||!is_readable(pc_cover_font_path('Nunito-Bold'))||!is_readable(pc_cover_font_path('Caveat-Bold')))
+                throw new DomainException('The rounded cover fonts are missing. Update the website files.');
+            $environment=getenv();
+            $environment['FONTCONFIG_FILE']=$fontConfig;
+            $environment['XDG_CACHE_HOME']=$dir;
+        }
+        $process=proc_open($command,[0=>['file','/dev/null','r'],1=>['file','/dev/null','w'],2=>['file','/dev/null','w']],$pipes,$dir,$environment);
         if(!is_resource($process)||proc_close($process)!==0||!is_file($output))throw new DomainException('Cover composition failed. Check librsvg2-bin and server storage.');
         $im=@imagecreatefrompng($output);
         if(!$im||imagesx($im)!==1000||imagesy($im)!==1500)throw new DomainException('The cover renderer returned an invalid image.');
@@ -246,7 +294,7 @@ function pc_cover_rasterize(string $svg) {
 }
 function pc_cover(array $job,int $variant,array $choice,array $art): array {
     $pin=$job['plan']['pins'][$variant];$colored=false;
-    $im=pc_cover_rasterize(pc_cover_svg($choice,$job,$variant,$art,$colored));
+    $im=pc_cover_rasterize(pc_cover_svg($choice,$job,$variant,$art,$colored),pc_cover_monochrome($choice['template_id']));
     try{
         if(pc_cover_monochrome($choice['template_id'])&&!imagefilter($im,IMG_FILTER_GRAYSCALE))throw new DomainException('Could not render the monochrome cover.');
         $pin['image']=pc_save_jpeg($im,$job['id'],'cover-'.$variant);

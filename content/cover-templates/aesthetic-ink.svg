@@ -8,16 +8,15 @@
     <path d="M197 195l-35-15M186 235h-43M803 195l35-15M814 235h43"/>
     <circle cx="127" cy="268" r="6"/><circle cx="873" cy="268" r="6"/>
   </g>
-  <text x="500" y="305" font-family="DejaVu Sans" font-size="292" font-weight="700" fill="#FFFFFF" stroke="#161616" stroke-width="8" stroke-linejoin="round" letter-spacing="-9" text-anchor="middle">{{COUNT}}</text>
-  <rect x="381" y="327" width="238" height="57" rx="28.5" fill="#161616"/>
-  <text x="500" y="369" font-family="DejaVu Sans" font-size="38" font-weight="700" text-anchor="middle" fill="#FFFFFF" letter-spacing="3">FREE</text>
-  <text x="500" y="461" font-family="DejaVu Sans Condensed, DejaVu Sans" font-size="83" font-weight="700" text-anchor="middle" fill="#161616" letter-spacing="-2">COLORING PAGES</text>
-  <g fill="none" stroke="#161616" stroke-width="3" stroke-linecap="round">
-    <path d="M91 513H190M810 513H909"/>
-    <path d="M109 530H162M838 530H891"/>
+  <g><text x="500" y="292" font-family="Nunito" font-size="310" font-weight="700" fill="#161616" stroke="#161616" stroke-width="15.5" stroke-linejoin="round" text-anchor="middle" letter-spacing="4">{{COUNT}}</text><text x="500" y="292" font-family="Nunito" font-size="310" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="4">{{COUNT}}</text></g>
+  <g><text x="500" y="416" font-family="Nunito" font-size="138" font-weight="700" text-anchor="middle" fill="#161616" stroke="#161616" stroke-width="10.075" stroke-linejoin="round" letter-spacing="2">COLORING</text><text x="500" y="416" font-family="Nunito" font-size="138" font-weight="700" text-anchor="middle" fill="#FFFFFF" letter-spacing="2">COLORING</text></g>
+  <text x="500" y="508" font-family="Nunito" font-size="114" font-weight="700" text-anchor="middle" fill="#161616" stroke="#161616" stroke-width="2.5" stroke-linejoin="round" letter-spacing="1.5">PAGES</text>
+  <g fill="none" stroke="#161616" stroke-width="4" stroke-linecap="round">
+    <path d="M92 485l66 -11M106 509h50M908 485l-66 -11M894 509h-50"/>
   </g>
-  <text x="500" y="564" font-family="DejaVu Serif" font-style="italic" font-size="112" font-weight="700" text-anchor="middle" fill="#161616">Aesthetic</text>
+  <text x="500" y="626" font-family="Caveat" font-size="160" font-weight="700" text-anchor="middle" fill="#161616">Aesthetic</text>
   {{SUBJECT}}
+<g transform="translate(0 99) scale(1 .925)">
   <g stroke="#161616" stroke-width="2.5" fill="none" stroke-linecap="round">
     <path d="M99 680H455M545 680H901"/>
     <path d="M500 668l12 12-12 12-12-12z" fill="#FFFFFF"/>
@@ -39,6 +38,9 @@
     <path d="M132 727l8 20 20 8-20 8-8 20-8-20-20-8 20-8zM868 727l8 20 20 8-20 8-8 20-8-20-20-8 20-8z"/>
     <path d="M135 1275l8 19 19 8-19 8-8 19-8-19-19-8 19-8zM865 1275l8 19 19 8-19 8-8 19-8-19-19-8 19-8z"/>
     <circle cx="195" cy="1329" r="5"/><circle cx="805" cy="1329" r="5"/>
+    </g>
+</g>
+  <g stroke="#161616" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
     <path d="M91 1385h818"/>
   </g>
   <text x="500" y="1428" font-family="DejaVu Sans" font-size="26" font-weight="700" text-anchor="middle" letter-spacing="2" fill="#161616">SOPHIAARTHOUSE.COM</text>
