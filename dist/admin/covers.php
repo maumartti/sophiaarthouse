@@ -61,7 +61,7 @@ try {
 
     page_start('Covers');
     ?>
-    <link rel="stylesheet" href="/admin/covers.css">
+    <link rel="stylesheet" href="/admin/covers.css?v=2">
     <nav class="sa-nav">
         <a href="/admin/">Overview</a>
         <a href="/admin/?tab=posts">Blog posts</a>
@@ -109,7 +109,7 @@ try {
     <?php else: ?>
         <div class="cover-grid">
         <?php foreach($visible as $item): $isUsed=$item['used_at']!==null; ?>
-            <article class="cover-card sa-card">
+            <article class="cover-card sa-card<?=$ready&&$isUsed?' cover-card-used':''?>">
                 <div class="cover-card-top">
                     <span class="cover-kind"><?=e($item['kind'])?></span>
                     <?php if($ready): ?><span data-cover-badge class="cover-badge <?=$isUsed?'cover-used':'cover-pending'?>"><?=$isUsed?'Used':'Pending'?></span><?php endif; ?>
@@ -141,8 +141,9 @@ try {
             <?php if($page*$perPage<$count): ?><a class="sa-link" href="<?=e($link(['page'=>$page+1]))?>">Next</a><?php endif; ?>
         </nav>
     <?php endif; ?>
-    <script src="/admin/covers.js?v=3" defer></script>
+    <script src="/admin/covers.js?v=4" defer></script>
     <?php page_end();
 }catch(Throwable $ex){service_error($ex);}
+
 
 

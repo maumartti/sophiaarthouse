@@ -67,6 +67,7 @@
           date.hidden = !payload.used;
           date.textContent = payload.used_label || '';
         }
+        card.classList.toggle('cover-card-used', payload.used);
         action.value = payload.used ? 'pending' : 'used';
         button.textContent = payload.used ? 'Mark as pending' : 'Mark as used';
         button.classList.toggle('cover-reset', payload.used);
@@ -100,4 +101,5 @@
     });
   }
 })();
+
 

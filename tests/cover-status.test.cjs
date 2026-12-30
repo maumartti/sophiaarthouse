@@ -16,7 +16,8 @@ function fixture(initial,reply) {
   const action={value:initial==='used'?'pending':'used'};
   let removed=false,reloaded=false;
   const grid={children:[1,2,3],replaceWith:()=>{}};
-  const card={querySelector:s=>s==='[data-cover-badge]'?badge:date, closest:()=>grid,remove:()=>{removed=true;grid.children.pop();}};
+  const card={...element(),querySelector:s=>s==='[data-cover-badge]'?badge:date, closest:()=>grid,remove:()=>{removed=true;grid.children.pop();}};
+  card.classList.toggle('cover-card-used', initial==='used');
   let handler;
   const endpoint='/admin/covers.php?status=all&article=0&q=&page=1';
   // The actual hidden input masks form.action, reproducing the browser regression.
@@ -26,7 +27,7 @@ function fixture(initial,reply) {
   const fetch=async(url,options)=>{assert.equal(url,endpoint);assert.equal(options.body.get('response'),'json');return reply};
   const window={fetch,FormData,location:{reload(){reloaded=true}}};
   vm.runInNewContext(script,{document,window,fetch,FormData,Number,Error});
-  return {ids,badge,date,button,action,click:()=>handler({preventDefault(){}}),removed:()=>removed,reloaded:()=>reloaded};
+  return {ids,badge,date,button,action,card,click:()=>handler({preventDefault(){}}),removed:()=>removed,reloaded:()=>reloaded};
 }
 (async()=>{
   const base={ok:true,post_id:42,cover_key:'a'.repeat(64),message:'Saved',matched:14,matches_filter:true};
@@ -36,6 +37,7 @@ function fixture(initial,reply) {
   assert.equal(first.ids['cover-count-pending'].textContent,'7');
   assert.equal(first.ids['cover-count-used'].textContent,'7');
   assert.equal(first.badge.textContent,'Used');
+  assert.equal(first.card.classList.contains('cover-card-used'),true);
   assert.equal(first.button.textContent,'Mark as pending');
   assert.equal(first.action.value,'pending');
   assert.equal(first.date.hidden,false);
@@ -45,14 +47,17 @@ function fixture(initial,reply) {
   await reverse.click();
   assert.equal(reverse.ids['cover-count-pending'].textContent,'9');
   assert.equal(reverse.badge.textContent,'Pending');
+  assert.equal(reverse.card.classList.contains('cover-card-used'),false);
   assert.equal(reverse.date.hidden,true);
   assert.equal(reverse.button.textContent,'Mark as used');
   const failed=fixture('pending',{ok:false,json:async()=>({ok:false,error:'Database did not retain status'})});
   await failed.click();
   assert.equal(failed.ids['cover-count-pending'].textContent,'8');
   assert.equal(failed.badge.textContent,'Pending');
+  assert.equal(failed.card.classList.contains('cover-card-used'),false);
   assert.equal(failed.ids['cover-feedback'].classList.contains('error'),true);
   assert.equal(failed.button.textContent,'Mark as used');
   console.log('Cover status UI: confirmed used/pending toggles, unchanged total, database rejection preserves the card.');
 })().catch(error=>{console.error(error);process.exit(1)});
+
 
