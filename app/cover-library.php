@@ -76,13 +76,40 @@ function cover_library_all(): array {
     return $result;
 }
 
-function cover_library_set_used(int $postId,string $key,bool $used): void {
+function cover_library_read_state(int $postId,string $key): ?string {
+    $row=q('SELECT used_at FROM blog_pinterest_cover_usage WHERE post_id=? AND cover_key=?',[$postId,$key])->fetch();
+    return $row&&$row['used_at']!==null?(string)$row['used_at']:null;
+}
+
+function cover_library_set_used(int $postId,string $key,bool $used): array {
     if($postId<1||!preg_match('/^[a-f0-9]{64}$/D',$key))throw new DomainException('Invalid cover.');
     $post=q("SELECT id,title,slug,locale,excerpt,cover_image,cover_alt FROM blog_posts WHERE id=? AND status='published' AND published_at<=UTC_TIMESTAMP()",[$postId])->fetch();
     if(!$post||!isset(cover_library_items($post)[$key]))throw new DomainException('This cover is no longer available.');
+    $before=cover_library_read_state($postId,$key);
     if($used){
-        q('INSERT INTO blog_pinterest_cover_usage(post_id,cover_key,used_at) VALUES (?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE used_at=COALESCE(used_at,VALUES(used_at))',[$postId,$key]);
+        q('INSERT INTO blog_pinterest_cover_usage(post_id,cover_key,used_at) VALUES (?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE used_at=COALESCE(used_at,UTC_TIMESTAMP())',[$postId,$key]);
     }else{
         q('UPDATE blog_pinterest_cover_usage SET used_at=NULL WHERE post_id=? AND cover_key=?',[$postId,$key]);
     }
+    // Do not report success based only on an INSERT/UPDATE completing.
+    $after=cover_library_read_state($postId,$key);
+    if(($after!==null)!==$used)throw new DomainException('The database did not retain the requested cover status. Please reload and try again.');
+    return ['used_at'=>$after,'used'=>$after!==null,'changed'=>($before!==null)!==($after!==null)];
 }
+
+function cover_library_stats(array $all): array {
+    $used=0;
+    foreach($all as $item)if($item['used_at']!==null)++$used;
+    return ['all'=>count($all),'pending'=>count($all)-$used,'used'=>$used];
+}
+function cover_library_matches(array $item,string $status,int $article,string $search): bool {
+    if($article&&$item['post_id']!==$article)return false;
+    if($status==='used'&&$item['used_at']===null)return false;
+    if($status==='pending'&&$item['used_at']!==null)return false;
+    if($search!==''&&mb_stripos($item['title'].' '.$item['post_title'].' '.$item['description'],$search)===false)return false;
+    return true;
+}
+function cover_library_used_label(?string $usedAt): string {
+    return $usedAt===null?'':'Used '.(new DateTimeImmutable($usedAt,new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Cancun'))->format('M j, Y · H:i').' (Cancún)';
+}
+

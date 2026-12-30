@@ -1,0 +1,99 @@
+(() => {
+  const feedback = document.getElementById('cover-feedback');
+  const resultCount = document.getElementById('cover-result-count');
+  const forms = Array.from(document.querySelectorAll('.cover-status-form'));
+  if (!feedback || !forms.length || !window.fetch || !window.FormData) return;
+  let busy = false;
+  const show = (message, error = false) => {
+    feedback.hidden = false;
+    feedback.classList.toggle('error', error);
+    feedback.textContent = message;
+  };
+  const updateCount = (id, value) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = String(value);
+  };
+  for (const form of forms) {
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (busy) return;
+      busy = true;
+      const button = form.querySelector('button[type="submit"]');
+      const action = form.querySelector('input[name="action"]');
+      const card = form.closest('.cover-card');
+      const data = new FormData(form);
+      data.set('response', 'json');
+      const originalLabel = button.textContent;
+      const buttons = forms.map(f => f.querySelector('button[type="submit"]')).filter(Boolean);
+      buttons.forEach(b => { b.disabled = true; });
+      button.textContent = 'Saving…';
+      try {
+        const reply = await fetch(form.action, {
+          method: 'POST',
+          body: data,
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: {'Accept': 'application/json'}
+        });
+        let payload;
+        try { payload = await reply.json(); }
+        catch { throw new Error('The server did not return a valid status. Your session may have expired.'); }
+        if (!reply.ok || !payload.ok) throw new Error(payload.error || 'Could not confirm the status.');
+        if (String(payload.post_id) !== data.get('post_id') ||
+            payload.cover_key !== data.get('cover_key') ||
+            typeof payload.used !== 'boolean' ||
+            payload.used !== (data.get('action') === 'used') ||
+            !payload.counts ||
+            !['all', 'pending', 'used'].every(k => Number.isInteger(payload.counts[k])) ||
+            payload.counts.pending + payload.counts.used !== payload.counts.all ||
+            !Number.isInteger(payload.matched)) {
+          throw new Error('The returned cover status or counts could not be verified.');
+        }
+        updateCount('cover-count-all', payload.counts.all);
+        updateCount('cover-count-pending', payload.counts.pending);
+        updateCount('cover-count-used', payload.counts.used);
+        if (resultCount) resultCount.textContent = payload.matched + ' cover' + (payload.matched === 1 ? '' : 's') + ' found.';
+        const badge = card.querySelector('[data-cover-badge]');
+        const date = card.querySelector('[data-cover-date]');
+        if (badge) {
+          badge.textContent = payload.used ? 'Used' : 'Pending';
+          badge.classList.toggle('cover-used', payload.used);
+          badge.classList.toggle('cover-pending', !payload.used);
+        }
+        if (date) {
+          date.hidden = !payload.used;
+          date.textContent = payload.used_label || '';
+        }
+        action.value = payload.used ? 'pending' : 'used';
+        button.textContent = payload.used ? 'Mark as pending' : 'Mark as used';
+        button.classList.toggle('cover-reset', payload.used);
+        button.classList.toggle('cover-mark', !payload.used);
+        show(payload.message);
+        // In the All view keep the exact clicked card in place so the change is visible.
+        // For a status filter remove it only when it no longer matches.
+        if (payload.matches_filter === false) {
+          const grid = card.closest('.cover-grid');
+          card.remove();
+          if (grid && payload.matched > grid.children.length) {
+            window.location.reload();
+            return;
+          }
+          if (grid && !grid.children.length) {
+            const empty = document.createElement('section');
+            empty.className = 'sa-card';
+            const p = document.createElement('p');
+            p.textContent = 'No covers match these filters.';
+            empty.appendChild(p);
+            grid.replaceWith(empty);
+          }
+        }
+      } catch (error) {
+        button.textContent = originalLabel;
+        show((error instanceof Error ? error.message : 'Could not confirm the status.') + ' Reload the page before trying again.', true);
+      } finally {
+        busy = false;
+        buttons.forEach(b => { b.disabled = false; });
+      }
+    });
+  }
+})();
