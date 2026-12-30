@@ -43,7 +43,7 @@ try {
     $jobs=pc_ready()?q('SELECT c.id,c.settings_json,c.updated_at,p.title,p.status FROM pinterest_collections c LEFT JOIN blog_posts p ON p.id=c.post_id WHERE c.owner_id=? ORDER BY c.updated_at DESC LIMIT 100',[$owner])->fetchAll():[];
     page_start('Pinterest collections');
 ?>
-<link rel="stylesheet" href="/admin/pinterest-collections.css">
+<link rel="stylesheet" href="/admin/pinterest-collections.css?v=2">
 <nav class="sa-nav">
     <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a class="active" href="/admin/pinterest.php">Pinterest</a>
 </nav>
@@ -57,8 +57,12 @@ try {
     <label class="sa-field">Topic<input name="topic" required maxlength="120" placeholder="e.g. Cute ocean animals"></label>
     <div class="pc-two">
       <label class="sa-field">Content type<select name="type"><option value="coloring">Coloring pages</option></select></label>
-      <label class="sa-field">Drawing category<input name="category" list="pc-categories" required maxlength="100" value="Animals" placeholder="e.g. Animals"></label>
-      <datalist id="pc-categories"><option>Animals</option><option>Nature</option><option>Flowers</option><option>Fantasy</option><option>Characters</option><option>Seasons</option><option>Vehicles</option><option>Patterns</option><option>Objects</option><option>Landscapes</option></datalist>
+      <label class="sa-field">Drawing category<select name="category" id="pc-category" required>
+        <option value="auto" selected>Automatic — detect from theme</option>
+        <?php foreach(pc_categories() as $value=>$label): ?><option value="<?=e($value)?>"><?=e($label)?></option><?php endforeach; ?>
+        <option value="__custom__">Other / custom category</option>
+      </select></label>
+      <label class="sa-field" id="pc-custom-category-field" hidden>Custom category<input name="custom_category" maxlength="100" placeholder="e.g. Architecture" disabled></label>
       <label class="sa-field">Number of drawings<input name="count" type="number" min="4" max="60" value="20" required></label>
       <label class="sa-field">Drawing style<select name="style"><option value="simple">Simple · kids</option><option value="balanced" selected>Balanced · all ages</option><option value="detailed">Detailed · adults</option></select></label>
     </div>
@@ -82,7 +86,7 @@ try {
   <div id="pc-progress" hidden><progress id="pc-bar" value="0" max="1"></progress><p id="pc-progress-label"></p></div>
   <div class="pc-actions"><button class="sa-button secondary" type="button" id="pc-resume" hidden <?=$errors?'disabled':''?>>Continue generation</button><button type="button" class="sa-button secondary" id="pc-pause" hidden>Pause after this step</button></div>
 </section>
-<section class="sa-card" id="pc-drawings-card" hidden><h2>Drawings</h2><p class="pc-muted">Check the crops and individual subjects before publishing. Each drawing is filed by category and subcategory.</p><div class="pc-drawings" id="pc-drawings"></div></section>
+<section class="sa-card" id="pc-drawings-card" hidden><h2>Drawings</h2><p class="pc-muted">Check the crops and individual subjects before publishing. Each drawing is filed by category and subcategory. Automatic classification uses the subject of each drawing.</p><div class="pc-drawings" id="pc-drawings"></div></section>
 <section class="sa-card" id="pc-review" hidden>
   <h2>Article &amp; covers</h2>
   <p class="pc-muted">The text is written in natural English. Review the drawing descriptions and edit anything before publishing.</p>
@@ -101,6 +105,6 @@ try {
   <div class="pc-actions" id="pc-published" hidden><a class="sa-button" id="pc-public-link" target="_blank" rel="noopener noreferrer">View article</a><a class="sa-button secondary" href="/admin/covers.php">Manage Pinterest covers</a></div>
 </section>
 </div></div>
-<script src="/admin/pinterest-collections.js" defer></script>
+<script src="/admin/pinterest-collections.js?v=2" defer></script>
 <?php page_end();
 }catch(Throwable $ex){service_error($ex);}

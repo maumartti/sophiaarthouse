@@ -12,6 +12,13 @@
     const requests=Math.ceil(n/g);
     $('pc-estimate').textContent=n>=4&&n<=60?requests+' image '+(requests===1?'request':'requests')+' + 1 text request. 5 covers composed locally.':'Choose 4–60 drawings.';
   }
+  function syncCategory(){
+    const custom=form.elements.category.value==='__custom__';
+    $('pc-custom-category-field').hidden=!custom;
+    form.elements.custom_category.required=custom;
+    form.elements.custom_category.disabled=!custom||running;
+  }
+  form.elements.category.addEventListener('change',syncCategory);syncCategory();
   form.addEventListener('input',estimate);estimate();
   async function request(action,id,fields={}){
     const body=new FormData();
@@ -66,6 +73,7 @@
     running=active;generate.disabled=active||!canGenerate;history.disabled=active;
     resume.hidden=active||!job||!!job.post||!canGenerate;pause.hidden=!active;
     for(const field of form.querySelectorAll('input:not([type=hidden]),select,textarea'))field.disabled=active;
+    syncCategory();
   }
   async function run(){
     if(running||!job||job.post)return;

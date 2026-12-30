@@ -12,6 +12,19 @@ for($i=0;$i<20;$i++)$plan['drawings'][]=['title'=>'Ocean animal '.($i+1),'alt'=>
 for($i=0;$i<5;$i++)$plan['pins'][]=['title'=>'20 Ocean Coloring Pages','description'=>'Print the full collection.','headline'=>'20 Ocean Coloring Pages'];
 $valid=pc_validate_plan($plan,$s);
 pc_test(count($valid['drawings'])===20&&count($valid['pins'])===5,'Plan counts');
+pc_test(count(pc_categories())===13,'Available category groups');
+pc_test($valid['drawings'][0]['category']==='Animals','Manual category remains compatible with old plans');
+$auto=pc_settings(array_replace($s,['category'=>'auto']));
+$categorized=$plan;
+foreach($categorized['drawings'] as $i=>&$drawing)$drawing['category']=$i===1?'Plants':'Animals';
+unset($drawing);
+$automatic=pc_validate_plan($categorized,$auto);
+pc_test($automatic['drawings'][0]['category']==='Animals'&&$automatic['drawings'][1]['category']==='Plants','Automatic category per drawing');
+pc_test(pc_validate_plan($categorized,$s)['drawings'][1]['category']==='Animals','Explicit category overrides AI');
+$custom=pc_settings(array_replace($s,['category'=>'__custom__','custom_category'=>'Architecture']));
+pc_test($custom['category']==='Architecture','Custom category is preserved');
+try{pc_validate_plan($plan,$auto);throw new RuntimeException('Missing automatic category accepted');}catch(DomainException $e){}
+
 $bad=$plan;array_pop($bad['drawings']);
 try{pc_validate_plan($bad,$s);throw new RuntimeException('Incomplete plan accepted');}catch(DomainException $e){}
 $drawings=[];foreach($valid['drawings'] as $i=>$d){$d['path']='/uploads/blog/'.str_pad((string)$i,32,'0',STR_PAD_LEFT).'.jpg';$drawings[]=$d;}
