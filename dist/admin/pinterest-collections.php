@@ -1,0 +1,106 @@
+<?php
+declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/pinterest-collections.php';
+try {
+    $user=require_admin();$owner=(int)$user['id'];
+    if($_SERVER['REQUEST_METHOD']==='POST'){
+        verify_csrf();header('Content-Type: application/json; charset=utf-8');
+        session_write_close();ignore_user_abort(true);@set_time_limit(180);
+        try {
+            if(!pc_ready())throw new DomainException('Run the collections database migration first.');
+            $action=$_POST['action']??'';$id=pc_id($_POST['id']??null);
+            if($action==='create'){$job=pc_create($id,$owner,$_POST);}
+            elseif($action==='state'){$job=pc_get($id,$owner);}
+            else{
+                $job=pc_lock($id,static function()use($id,$owner,$action){
+                    $job=pc_get($id,$owner);
+                    if($action==='next'){
+                        pc_assert_ready();
+                        if($job['post_id'])return $job;
+                        if(!$job['plan']){
+                            $plan=pc_request_plan($job['settings']);
+                            q('UPDATE pinterest_collections SET plan_json=? WHERE id=?',[pc_json($plan),$id]);
+                        }elseif(count($job['drawings'])<$job['settings']['count']){
+                            $index=intdiv(count($job['drawings']),$job['settings']['grid']);
+                            $expected=$_POST['sheet']??'';
+                            if((string)$index!==(string)$expected)throw new DomainException('Collection changed. Reload its progress before continuing.');
+                            pc_sheet($job,$index);
+                        }else pc_finish($job);
+                    }elseif($action==='save'||$action==='publish'){
+                        $input=json_decode((string)($_POST['article']??''),true);
+                        if(!is_array($input))throw new DomainException('Invalid article information.');
+                        pc_save($job,$input,$action==='publish');
+                    }else throw new DomainException('Invalid collection action.');
+                    return pc_get($id,$owner);
+                });
+            }
+            echo pc_json(['collection'=>pc_state($job)]);
+        }catch(DomainException $ex){http_response_code(422);echo pc_json(['error'=>$ex->getMessage()]);}
+        catch(Throwable $ex){log_failure($ex);http_response_code(500);echo pc_json(['error'=>'The operation could not finish. Reload the collection before retrying.']);}
+        exit;
+    }
+    $errors=pc_dependencies();
+    $jobs=pc_ready()?q('SELECT c.id,c.settings_json,c.updated_at,p.title,p.status FROM pinterest_collections c LEFT JOIN blog_posts p ON p.id=c.post_id WHERE c.owner_id=? ORDER BY c.updated_at DESC LIMIT 100',[$owner])->fetchAll():[];
+    page_start('Pinterest collections');
+?>
+<link rel="stylesheet" href="/admin/pinterest-collections.css">
+<nav class="sa-nav">
+    <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a class="active" href="/admin/pinterest.php">Pinterest</a>
+</nav>
+<div class="pc-heading"><div><h1>Collection studio</h1><p>Create coloring collections, articles and Pinterest covers in one place.</p></div><a class="sa-button secondary" href="/admin/pinterest.php?mode=planner">Open Pinterest planner</a></div>
+<?php if($errors): ?><div class="sa-message" role="alert"><strong>Setup required</strong><ul><?php foreach($errors as $error): ?><li><?=e($error)?></li><?php endforeach; ?></ul></div><?php endif; ?>
+<div class="pc-layout">
+<section class="sa-card pc-setup">
+  <h2>New collection</h2>
+  <form id="pc-create">
+    <?=csrf_field()?>
+    <label class="sa-field">Topic<input name="topic" required maxlength="120" placeholder="e.g. Cute ocean animals"></label>
+    <div class="pc-two">
+      <label class="sa-field">Content type<select name="type"><option value="coloring">Coloring pages</option></select></label>
+      <label class="sa-field">Drawing category<input name="category" list="pc-categories" required maxlength="100" value="Animals" placeholder="e.g. Animals"></label>
+      <datalist id="pc-categories"><option>Animals</option><option>Nature</option><option>Flowers</option><option>Fantasy</option><option>Characters</option><option>Seasons</option><option>Vehicles</option><option>Patterns</option><option>Objects</option><option>Landscapes</option></datalist>
+      <label class="sa-field">Number of drawings<input name="count" type="number" min="4" max="60" value="20" required></label>
+      <label class="sa-field">Drawing style<select name="style"><option value="simple">Simple · kids</option><option value="balanced" selected>Balanced · all ages</option><option value="detailed">Detailed · adults</option></select></label>
+    </div>
+    <fieldset class="pc-grid-choice"><legend>Drawings per generated image</legend>
+      <?php foreach([4=>[2,2,'Best detail'],6=>[2,3,'Balanced'],9=>[3,3,'Fewest requests']] as $n=>$info): ?>
+      <label class="pc-choice"><input type="radio" name="grid" value="<?=$n?>" <?=$n===4?'checked':''?>><span class="pc-grid-icon" style="--cols:<?=$info[0]?>;--rows:<?=$info[1]?>"><?php for($i=0;$i<$n;$i++): ?><i></i><?php endfor; ?></span><strong><?=$n?> drawings</strong><small><?=$info[0]?> × <?=$info[1]?> · <?=e($info[2])?></small></label>
+      <?php endforeach; ?>
+    </fieldset>
+    <label class="sa-field">API image quality<select name="quality"><option value="low">Low · faster</option><option value="medium" selected>Medium</option><option value="high">High · more detail</option></select></label>
+    <label class="sa-field">Extra instructions (optional)<textarea name="notes" rows="3" maxlength="500" placeholder="Audience, difficulty, specific subjects or visual style"></textarea></label>
+    <div class="pc-request-summary" id="pc-estimate"></div>
+    <p class="pc-muted">A larger grid uses fewer paid image requests, but each cropped drawing has less original detail. Use original subjects or designs you have permission to publish.</p>
+    <button id="pc-generate" class="sa-button" type="submit" <?=$errors?'disabled':''?>>Generate collection</button>
+  </form>
+</section>
+<div class="pc-workspace">
+<section class="sa-card">
+  <h2>Collection history</h2>
+  <label class="sa-field">Continue a saved collection<select id="pc-history"><option value="">Choose a collection</option><?php foreach($jobs as $job): $s=pc_decode($job['settings_json']); ?><option value="<?=e($job['id'])?>"><?=e(($job['title']?:$s['topic']).' · '.($job['status']?:'In progress'))?></option><?php endforeach; ?></select></label>
+  <div id="pc-status" role="status" aria-live="polite" class="pc-status">Choose a theme and generate to get started.</div>
+  <div id="pc-progress" hidden><progress id="pc-bar" value="0" max="1"></progress><p id="pc-progress-label"></p></div>
+  <div class="pc-actions"><button class="sa-button secondary" type="button" id="pc-resume" hidden <?=$errors?'disabled':''?>>Continue generation</button><button type="button" class="sa-button secondary" id="pc-pause" hidden>Pause after this step</button></div>
+</section>
+<section class="sa-card" id="pc-drawings-card" hidden><h2>Drawings</h2><p class="pc-muted">Check the crops and individual subjects before publishing. Each drawing is filed by category and subcategory.</p><div class="pc-drawings" id="pc-drawings"></div></section>
+<section class="sa-card" id="pc-review" hidden>
+  <h2>Article &amp; covers</h2>
+  <p class="pc-muted">The text is written in natural English. Review the drawing descriptions and edit anything before publishing.</p>
+  <form id="pc-article">
+    <label class="sa-field">Article title<input name="title" required maxlength="240"></label>
+    <label class="sa-field">Excerpt<textarea name="excerpt" required rows="3" maxlength="500"></textarea></label>
+    <div class="pc-two"><label class="sa-field">SEO title<input name="seo_title" required maxlength="240"></label><label class="sa-field">SEO description<textarea name="seo_description" rows="3" required maxlength="320"></textarea></label></div>
+    <label class="sa-field">Article content<textarea name="content" rows="16" required></textarea></label>
+    <h3>Pinterest covers</h3><p class="pc-muted">Five different layouts made from the actual drawings. Pin titles and descriptions are editable; the wording printed on the cover is fixed.</p>
+    <div id="pc-covers" class="pc-covers"></div>
+    <div id="pc-draft-actions">
+      <label class="pc-confirm"><input type="checkbox" name="reviewed" value="1"> I reviewed the artwork, article, and rights to publish.</label>
+      <div class="pc-actions"><button type="submit" class="sa-button secondary" id="pc-save">Save draft</button><button type="button" class="sa-button" id="pc-publish">Publish article</button></div>
+    </div>
+  </form>
+  <div class="pc-actions" id="pc-published" hidden><a class="sa-button" id="pc-public-link" target="_blank" rel="noopener noreferrer">View article</a><a class="sa-button secondary" href="/admin/covers.php">Manage Pinterest covers</a></div>
+</section>
+</div></div>
+<script src="/admin/pinterest-collections.js" defer></script>
+<?php page_end();
+}catch(Throwable $ex){service_error($ex);}

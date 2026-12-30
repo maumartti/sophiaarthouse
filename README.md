@@ -279,4 +279,21 @@ Run `php8.3 bin/install-freebies.php` once after deploying to create the Blog ca
 
 ### Pinterest-generated Freebies collections
 
-From `/admin/pinterest.php`, choose a Freebies & printables content type, generate 1–7 original pages and review them. Freebies use one paid request apiece and never create room mockups or paid products. With 1–7 unpublished freebie designs in the batch, enter a collection title and press Create Freebies draft. Review and publish the article in the blog editor; reload the Pinterest planner to replace default Freebies hub URLs with the specific published article. Freebies are collected in the existing `Freebies` category and use the email signup form; each downloadable ZIP contains all selected JPEG pages. This requires PHP's ZipArchive extension (`php8.3-zip` on Ubuntu with PHP 8.3) and configured site email delivery; the download form remains disabled if not available. Existing Valentine and paid-art workflows are unchanged. The generated page sizes are 1024 × 1536, suitable for fit-to-page casual coloring; verify designs before publishing.
+From `/admin/pinterest.php?mode=planner`, choose a Freebies & printables content type, generate 1–7 original pages and review them. Freebies use one paid request apiece and never create room mockups or paid products. With 1–7 unpublished freebie designs in the batch, enter a collection title and press Create Freebies draft. Review and publish the article in the blog editor; reload the Pinterest planner to replace default Freebies hub URLs with the specific published article. Freebies are collected in the existing `Freebies` category and use the email signup form; each downloadable ZIP contains all selected JPEG pages. This requires PHP's ZipArchive extension (`php8.3-zip` on Ubuntu with PHP 8.3) and configured site email delivery; the download form remains disabled if not available. Existing Valentine and paid-art workflows are unchanged. The generated page sizes are 1024 × 1536, suitable for fit-to-page casual coloring; verify designs before publishing.
+
+## Pinterest collection studio
+
+The Pinterest admin tab now opens the coloring collection studio. The original CSV planner remains at `/admin/pinterest.php?mode=planner`.
+
+Install on an existing server:
+
+```sh
+cd /var/www/sophiaarthouse
+sudo apt install php8.3-gd php8.3-zip fonts-dejavu-core
+sudo php8.3 bin/install-pinterest-collections.php
+sudo systemctl restart php8.3-fpm
+```
+
+The existing Pinterest OpenAI key is reused. The project needs access to the configured image model and GPT-6.1 Terra (Responses API). The studio uses one text-generation request, plus one image request per sheet. Five promotional layouts and the ZIP are composed locally. Confirm the existing drawing library and Pinterest storage are installed; setup errors are displayed before paid generation. The SQL migration can also be applied directly via phpMyAdmin.
+
+A collection persists after each request. Keep the browser open for automatic progression, or resume from history. Do not retry an apparently interrupted billable request without checking saved progress. Grid slicing is approximate: inspect every drawing, especially with nine per sheet. Upscaling does not restore detail. Draft publication registers a free printable article, with individual downloads, five covers, and the ZIP via an endpoint that only serves published collections. Pins are not automatically posted to Pinterest. Generated source images are publicly accessible by their random-looking URLs even before article publication; drafts and ZIPs are not publicly listed.

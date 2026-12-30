@@ -7,6 +7,7 @@ require_once dirname(__DIR__, 2).'/app/freebie-packs.php';
 
 try {
     $user = require_admin();
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' && ($_GET['mode'] ?? '') !== 'planner') redirect('/admin/pinterest-collections.php');
     $ai = pinterest_ai_settings();
 
     // This endpoint accepts an actual image only; authentication and CSRF are
@@ -119,7 +120,7 @@ try {
         <a href="/admin/?tab=newsletter">Newsletter</a>
         <a href="/admin/drawing-library.php">Drawing library</a>
         <a href="/admin/covers.php">Covers</a>
-        <a class="active" href="/admin/pinterest.php">Pinterest</a>
+        <a class="active" href="/admin/pinterest.php?mode=planner">Pinterest</a>
     </nav>
     <div class="pin-heading">
         <div><h1>Pinterest planner</h1><p>Prepare up to seven Pins per day. Each Pin gets a relevant board and scheduled date in your Pinterest CSV.</p></div>

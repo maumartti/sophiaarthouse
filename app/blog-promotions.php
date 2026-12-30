@@ -5,14 +5,30 @@ declare(strict_types=1);
 function blog_promotion_manifest(array $post): ?array {
     if (($post['locale']??'')!=='en' || !preg_match('/^[a-z0-9-]{1,180}$/D',(string)($post['slug']??''))) return null;
     $file=dirname(__DIR__).'/content/posts/'.$post['slug'].'.json';
-    if (!is_file($file)) return null;
-    $data=json_decode((string)file_get_contents($file),true);
-    if(!is_array($data) || ($data['slug']??null)!==$post['slug'] || (!isset($data['pinterest_covers'])&&!isset($data['pack_path']))) return null;
-    return $data;
+    if (is_file($file)) {
+        $data=json_decode((string)file_get_contents($file),true);
+        if(is_array($data) && ($data['slug']??null)===$post['slug'] && (isset($data['pinterest_covers'])||isset($data['pack_path']))) return $data;
+    }
+    // Studio collections persist their promotions with the article ID, so slug edits do not break covers.
+    if(empty($post['id']))return null;
+    try {
+        $json=q('SELECT manifest_json FROM pinterest_collections WHERE post_id=?',[(int)$post['id']])->fetchColumn();
+        if(!is_string($json))return null;
+        $data=json_decode($json,true);
+        if(!is_array($data)||!isset($data['pinterest_covers']))return null;
+        $data['slug']=$post['slug'];
+        return $data;
+    }catch(PDOException $ex){
+        if((string)$ex->getCode()==='42S02'||(int)($ex->errorInfo[1]??0)===1146)return null;
+        throw $ex;
+    }
 }
 function blog_promotion_pack(array $manifest): string {
     $path=$manifest['pack_path']??'';
-    if(!is_string($path)||!preg_match('~^/assets/freebies/[a-z0-9-]+/[a-z0-9-]+\.zip$~D',$path)||!is_file(dirname(__DIR__).'/dist'.$path)) return '';
+    $id=$manifest['pack_id']??null;
+    if(is_string($id)&&preg_match('/^[a-f0-9]{32}$/D',$id)&&is_readable('/var/lib/sophiaarthouse/pinterest-ai/collection-'.$id.'.zip')){
+        $path='/journal/collection-download.php?id='.$id;
+    }elseif(!is_string($path)||!preg_match('~^/assets/freebies/[a-z0-9-]+/[a-z0-9-]+\.zip$~D',$path)||!is_file(dirname(__DIR__).'/dist'.$path))return '';
     $count=(int)($manifest['pack_count']??0);
     $heading=$count>0?'Download all '.$count.' coloring pages':'Download the complete collection';
     return '<section style="margin:36px 0;padding:24px;background:#f4f5ed;border-radius:12px"><h2>'.e($heading).'</h2><p>Get every drawing together in one ZIP file, ready to print.</p><a class="sa-button" href="'.e($path).'" download>Download the complete free pack</a></section>';
