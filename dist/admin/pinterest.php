@@ -117,6 +117,8 @@ try {
         <a href="/admin/?tab=posts">Blog posts</a>
         <a href="/admin/?tab=users">Users</a>
         <a href="/admin/?tab=newsletter">Newsletter</a>
+        <a href="/admin/drawing-library.php">Drawing library</a>
+        <a href="/admin/covers.php">Covers</a>
         <a class="active" href="/admin/pinterest.php">Pinterest</a>
     </nav>
     <div class="pin-heading">
@@ -231,3 +233,4 @@ try {
 } catch (Throwable $ex) {
     service_error($ex);
 }
+

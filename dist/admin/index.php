@@ -68,7 +68,7 @@ try {
     page_start('Administration');
     echo '<div class="sa-actions" style="justify-content:space-between"><h1>Administration</h1><a class="sa-button" href="/admin/?tab=edit">+ New post</a></div><nav class="sa-nav">';
     foreach(['dashboard'=>'Overview','posts'=>'Blog posts','users'=>'Users','newsletter'=>'Newsletter'] as $k=>$label)echo '<a class="'.(($tab===$k||$tab==='edit'&&$k==='posts')?'active':'').'" href="/admin/?tab='.$k.'">'.e($label).'</a>';
-    echo '<a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/pinterest.php">Pinterest</a></nav>';message($notice);message($error,'error');
+    echo '<a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a href="/admin/pinterest.php">Pinterest</a></nav>';message($notice);message($error,'error');
     if($tab==='dashboard'){
         $stats=['Published posts'=>"SELECT COUNT(*) FROM blog_posts WHERE status='published' AND published_at<=UTC_TIMESTAMP()", 'Draft posts'=>"SELECT COUNT(*) FROM blog_posts WHERE status='draft'",'Registered users'=>'SELECT COUNT(*) FROM users','Confirmed subscribers'=>"SELECT COUNT(*) FROM newsletter_subscribers WHERE status='subscribed'"];
         echo '<div class="sa-grid">';foreach($stats as $label=>$sql)echo '<div class="sa-stat">'.e($label).'<strong>'.e(q($sql)->fetchColumn()).'</strong></div>';echo '</div><div class="sa-card"><h2>Quick actions</h2><div class="sa-actions"><a class="sa-button" href="/admin/?tab=edit">Write a post</a><a class="sa-button secondary" href="/journal/" target="_blank" rel="noopener">View Journal</a><a class="sa-button secondary" href="/sitemap-blog.php" target="_blank" rel="noopener">Blog sitemap</a><a class="sa-button secondary" href="/admin/pinterest.php">Pinterest planner</a></div><p>Publish articles and manage the audience. Payments and digital delivery are not enabled yet.</p></div>';
@@ -115,4 +115,5 @@ try {
     }
     page_end();
 }catch(Throwable $ex){service_error($ex);}
+
 

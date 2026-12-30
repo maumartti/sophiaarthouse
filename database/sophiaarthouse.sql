@@ -118,6 +118,15 @@ CREATE TABLE IF NOT EXISTS drawing_library (
   KEY ix_drawing_style(style)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS blog_pinterest_cover_usage (
+  post_id BIGINT UNSIGNED NOT NULL,
+  cover_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  used_at DATETIME NULL,
+  PRIMARY KEY(post_id,cover_key),
+  KEY ix_cover_used_at(used_at),
+  FOREIGN KEY(post_id) REFERENCES blog_posts(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS product_categories (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  slug VARCHAR(160) NOT NULL UNIQUE,
@@ -391,4 +400,5 @@ CREATE TABLE IF NOT EXISTS pinterest_product_previews (
     KEY ix_pinterest_preview_visible (visible, published_at),
     CONSTRAINT fk_pinterest_preview_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
