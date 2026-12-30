@@ -61,7 +61,8 @@ function cover_library_items(array $post): array {
 
 function cover_library_all(): array {
     $usage=[];
-    if(cover_library_ready()){
+    $ready=cover_library_ready();
+    if($ready){
         foreach(q('SELECT post_id,cover_key,used_at FROM blog_pinterest_cover_usage WHERE used_at IS NOT NULL')->fetchAll() as $row)
             $usage[(int)$row['post_id']][$row['cover_key']]=$row['used_at'];
     }
@@ -70,10 +71,64 @@ function cover_library_all(): array {
     while($post=$posts->fetch()){
         foreach(cover_library_items($post) as $item){
             $item['used_at']=$usage[$item['post_id']][$item['key']]??null;
+            $item['published_at']=$post['published_at'];
             $result[]=$item;
         }
     }
-    return $result;
+    return $ready?cover_library_recommendations($result,$usage):$result;
+}
+
+// The existing used_at history is the source of truth. A deterministic
+// pseudorandom delay is derived from the article and most recent use event,
+// so a reload never moves a due date or changes the chosen cover.
+function cover_library_delay(int $usedCount,string $seed): int {
+    if($usedCount<1)return 0;
+    [$min,$max]=match($usedCount){1=>[3,10],2=>[5,12],default=>[10,20]};
+    return $min+((int)hexdec(substr(hash('sha256','cover-delay-v1|'.$seed),0,8))%($max-$min+1));
+}
+
+function cover_library_recommendations(array $items,array $usage,?DateTimeImmutable $today=null): array {
+    $tz=new DateTimeZone('America/Cancun');
+    $utc=new DateTimeZone('UTC');
+    $today=($today??new DateTimeImmutable('now',$tz))->setTimezone($tz)->format('Y-m-d');
+    $pending=[];
+    foreach($items as $i=>&$item){
+        $item['recommended']=false;
+        $item['next_candidate']=false;
+        $item['recommendation_date']=null;
+        if($item['used_at']===null)$pending[(int)$item['post_id']][]=$i;
+    }
+    unset($item);
+    foreach($pending as $postId=>$indices){
+        // Include past pins even if their cover asset was later removed.
+        $history=array_values(array_filter($usage[$postId]??[],static fn($date)=>is_string($date)&&$date!==''));
+        $count=count($history);
+        $anchor=$count?max($history):(string)$items[$indices[0]]['published_at'];
+        $seed=$postId.'|'.$count.'|'.$anchor;
+        $base=(new DateTimeImmutable($anchor,$utc))->setTimezone($tz)->setTime(0,0);
+        $date=$base->modify('+'.cover_library_delay($count,$seed).' days')->format('Y-m-d');
+        // Exactly one pending cover per article, stable until use/undo.
+        usort($indices,static function(int $a,int $b)use($items,$seed): int {
+            return strcmp(hash('sha256','cover-choice-v1|'.$seed.'|'.$items[$a]['key']),hash('sha256','cover-choice-v1|'.$seed.'|'.$items[$b]['key']));
+        });
+        foreach($indices as $position=>$i){
+            $items[$i]['recommendation_date']=$date;
+            $items[$i]['next_candidate']=$position===0;
+            $items[$i]['recommended']=$position===0&&$date<=$today;
+        }
+    }
+    return $items;
+}
+function cover_library_recommendation_label(array $item): string {
+    if($item['used_at']!==null||empty($item['recommendation_date']))return '';
+    $date=(new DateTimeImmutable($item['recommendation_date'],new DateTimeZone('America/Cancun')))->format('M j, Y');
+    if(!empty($item['recommended']))return 'Recommended today · eligible since '.$date;
+    if(!empty($item['next_candidate']))return 'Next recommended: '.$date.' (Cancún)';
+    return 'Waiting for the next pin from this article.';
+}
+function cover_library_recommendation_state(array $item): array {
+    return ['recommended'=>!empty($item['recommended']),'next_candidate'=>!empty($item['next_candidate']),
+        'label'=>cover_library_recommendation_label($item)];
 }
 
 function cover_library_read_state(int $postId,string $key): ?string {
@@ -98,12 +153,13 @@ function cover_library_set_used(int $postId,string $key,bool $used): array {
 }
 
 function cover_library_stats(array $all): array {
-    $used=0;
-    foreach($all as $item)if($item['used_at']!==null)++$used;
-    return ['all'=>count($all),'pending'=>count($all)-$used,'used'=>$used];
+    $used=0;$recommended=0;
+    foreach($all as $item){if($item['used_at']!==null)++$used;if(!empty($item['recommended']))++$recommended;}
+    return ['all'=>count($all),'pending'=>count($all)-$used,'used'=>$used,'recommended'=>$recommended];
 }
 function cover_library_matches(array $item,string $status,int $article,string $search): bool {
     if($article&&$item['post_id']!==$article)return false;
+    if($status==='recommended'&&empty($item['recommended']))return false;
     if($status==='used'&&$item['used_at']===null)return false;
     if($status==='pending'&&$item['used_at']!==null)return false;
     if($search!==''&&mb_stripos($item['title'].' '.$item['post_title'].' '.$item['description'],$search)===false)return false;

@@ -47,7 +47,9 @@
             typeof payload.used !== 'boolean' ||
             payload.used !== (data.get('action') === 'used') ||
             !payload.counts ||
-            !['all', 'pending', 'used'].every(k => Number.isInteger(payload.counts[k])) ||
+            !['all', 'pending', 'used', 'recommended'].every(k => Number.isInteger(payload.counts[k]) && payload.counts[k] >= 0) ||
+            payload.counts.recommended > payload.counts.pending ||
+            !payload.schedule || typeof payload.schedule !== 'object' ||
             payload.counts.pending + payload.counts.used !== payload.counts.all ||
             !Number.isInteger(payload.matched)) {
           throw new Error('The returned cover status or counts could not be verified.');
@@ -55,6 +57,7 @@
         updateCount('cover-count-all', payload.counts.all);
         updateCount('cover-count-pending', payload.counts.pending);
         updateCount('cover-count-used', payload.counts.used);
+        updateCount('cover-count-recommended', payload.counts.recommended);
         if (resultCount) resultCount.textContent = payload.matched + ' cover' + (payload.matched === 1 ? '' : 's') + ' found.';
         const badge = card.querySelector('[data-cover-badge]');
         const date = card.querySelector('[data-cover-date]');
@@ -72,6 +75,28 @@
         button.textContent = payload.used ? 'Mark as pending' : 'Mark as used';
         button.classList.toggle('cover-reset', payload.used);
         button.classList.toggle('cover-mark', !payload.used);
+        // A use/undo changes the recommendation for every pending cover
+        // belonging to this article, not just the card that was clicked.
+        for (const related of document.querySelectorAll('.cover-card[data-post-id][data-cover-key]')) {
+          if (related.dataset.postId !== String(payload.post_id)) continue;
+          const state = payload.schedule[related.dataset.coverKey];
+          if (!state) continue;
+          const relatedUsed = related.classList.contains('cover-card-used');
+          const recommended = !relatedUsed && state.recommended === true;
+          related.classList.toggle('cover-card-recommended', recommended);
+          const relatedBadge = related.querySelector('[data-cover-badge]');
+          if (relatedBadge) {
+            relatedBadge.textContent = relatedUsed ? 'Used' : recommended ? 'Recommended' : 'Pending';
+            relatedBadge.classList.toggle('cover-used', relatedUsed);
+            relatedBadge.classList.toggle('cover-pending', !relatedUsed && !recommended);
+            relatedBadge.classList.toggle('cover-recommended', recommended);
+          }
+          const scheduleLabel = related.querySelector('[data-cover-recommendation]');
+          if (scheduleLabel) {
+            scheduleLabel.textContent = state.label || '';
+            scheduleLabel.hidden = relatedUsed || !state.label;
+          }
+        }
         show(payload.message);
         // In the All view keep the exact clicked card in place so the change is visible.
         // For a status filter remove it only when it no longer matches.
@@ -86,7 +111,9 @@
             const empty = document.createElement('section');
             empty.className = 'sa-card';
             const p = document.createElement('p');
-            p.textContent = 'No covers match these filters.';
+            p.textContent = new URL(endpoint, window.location.href).searchParams.get('status') === 'recommended'
+              ? 'No covers are recommended today for these filters. Check Pending to see upcoming dates.'
+              : 'No covers match these filters.';
             empty.appendChild(p);
             grid.replaceWith(empty);
           }

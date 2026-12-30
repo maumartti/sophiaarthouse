@@ -2,3 +2,5 @@
 
 .cover-card.cover-card-used{background:#e3eedf;border-color:#9fb69a}.cover-card.cover-card-used .cover-preview{background:#f0f5ec;border-color:#c7d6c0}.cover-card.cover-card-used .cover-badge.cover-used{background:#c1d7b9;color:#284d2b}.cover-card.cover-card-used .cover-reset{background:#f4f8f1;border-color:#a9bea3}
 
+
+.cover-stat-recommended{background:#f0f4f5}.cover-card.cover-card-recommended{background:#edf4f7;border-color:#7193a2;box-shadow:inset 0 0 0 1px #7193a2}.cover-card.cover-card-recommended .cover-preview{background:#f5f8fa;border-color:#c7dce5}.cover-recommended{background:#c8e1ec;color:#264b60}.cover-recommendation{line-height:1.45}.cover-card-recommended .cover-recommendation{color:#264b60;font-weight:600}
