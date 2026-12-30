@@ -32,3 +32,33 @@ $body=pc_article_content(['plan'=>$valid,'drawings'=>$drawings]);
 pc_test(count(blog_content_images($body))===20,'Article includes all drawings');
 foreach(blog_content_images($body) as $d)pc_test($d['download'],'Every drawing has a download');
 echo "Collection tests passed (no API requests).\n";
+
+pc_test(count(pc_cover_templates())===8,'Eight cover templates');
+pc_test(count(pc_cover_palettes())===20,'Twenty curated palettes');
+$history=[];
+for($post=0;$post<50;$post++){
+    $selected=pc_cover_choose($history);
+    $styles=array_column($selected,'template_id');
+    pc_test(count($styles)===5&&count(array_unique($styles))===5,'Five distinct styles');
+    pc_test(count(array_unique(array_column($selected,'palette_id')))===5,'Different palettes per post');
+    foreach($history as $old){
+        pc_test($selected[0]['template_id']!==$old[0]['template_id'],'First style never repeats the three recent first covers');
+        foreach($selected as $choice)foreach($old as $prior)pc_test($choice!==$prior,'No exact template/palette pair repeats');
+    }
+    if($history)pc_test(count(array_intersect($styles,array_column($history[0],'template_id')))===2,'Maximum variation from previous five covers');
+    $art=pc_cover_art_choices($selected,20);
+    foreach($art as $i=>$indices){
+        pc_test(count($indices)===pc_cover_templates()[$selected[$i]['template_id']]['art'],'Correct art count');
+        pc_test(count(array_unique($indices))===count($indices),'No duplicate art inside one cover');
+    }
+    array_unshift($history,$selected);$history=array_slice($history,0,3);
+}
+pc_test(pc_cover_subject('20 Free Ocean & Nature Coloring Pages','Ocean animals',20)==='Ocean & Nature','Extract cover subject');
+foreach(pc_cover_templates() as $id=>$layout){
+    $file=dirname(__DIR__).'/content/cover-templates/'.$id.'.svg';
+    pc_test(is_file($file),'Template exists: '.$id);
+    $svg=(string)file_get_contents($file);
+    pc_test(str_contains($svg,'{{COUNT}}')&&str_contains($svg,'{{SUBJECT}}'),'Dynamic title placeholders');
+    for($i=1;$i<=$layout['art'];$i++)pc_test(str_contains($svg,'{{ART'.$i.'}}'),'Actual drawing placeholder');
+}
+echo "Cover variety tests passed (no API requests).\n";

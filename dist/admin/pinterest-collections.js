@@ -10,7 +10,7 @@
   function estimate(){
     const n=Number(form.elements.count.value)||0,g=Number(form.elements.grid.value)||4;
     const requests=Math.ceil(n/g);
-    $('pc-estimate').textContent=n>=4&&n<=60?requests+' image '+(requests===1?'request':'requests')+' + 1 text request. 5 covers composed locally.':'Choose 4–60 drawings.';
+    $('pc-estimate').textContent=n>=4&&n<=60?requests+' image '+(requests===1?'request':'requests')+' + 1 text request. 5 varied covers composed locally.':'Choose 4–60 drawings.';
   }
   function syncCategory(){
     const custom=form.elements.category.value==='__custom__';
@@ -59,7 +59,9 @@
         const card=element('div',undefined,'pc-cover'),label=element('label','Pin title','sa-field'),input=element('input');
         input.name='pinTitle'+i;input.value=p.title;input.required=true;input.maxLength=100;label.append(input);
         const desc=element('label','Description','sa-field'),area=element('textarea');area.name='pinDescription'+i;area.value=p.description;area.required=true;area.maxLength=350;area.rows=4;desc.append(area);
-        card.append(image(p.image,p.alt),label,desc);
+        card.append(image(p.image,p.alt));
+        if(p.template_name)card.append(element('small',(i===0?'Main cover · ':'')+p.template_name+' · '+(p.palette_id||''),'pc-cover-design'));
+        card.append(label,desc);
         list.append(card);
       });
       const draft=job.post.status==='draft';

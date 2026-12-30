@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1500" viewBox="0 0 1000 1500"><defs>
+ <filter id="shadow" x="-35%" y="-35%" width="190%" height="190%"><feGaussianBlur stdDeviation="12"/></filter>
+ <linearGradient id="background" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{{BG}}"/><stop offset="1" stop-color="{{BG2}}"/></linearGradient></defs>
+ <rect x="0" y="0" width="1000" height="1500" rx="0" fill="{{DARK}}" stroke="none" stroke-width="0" /><path d="M0 398 L1000 97 V1080 L0 1378Z" fill="{{BG2}}" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" /><path d="M0 450 L1000 167 V207 L0 490Z" fill="{{BRIGHT}}" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" /><g transform="translate(251.5,270) rotate(-12) translate(-227.5,-320)">
+ <rect x="10" y="17" width="455" height="640" rx="10" fill="{{DARK}}" stroke="none" stroke-width="0" opacity=".24" filter="url(#shadow)"/>
+ <rect x="0" y="0" width="455" height="640" rx="8" fill="#fff" stroke="#dddcd8" stroke-width="2" />
+ <image x="5" y="5" width="445" height="630" xlink:href="{{ART1}}" preserveAspectRatio="xMidYMid meet"/>
+ 
+ </g><g transform="translate(763,283) rotate(8) translate(-230,-326)">
+ <rect x="10" y="17" width="460" height="652" rx="10" fill="{{DARK}}" stroke="none" stroke-width="0" opacity=".24" filter="url(#shadow)"/>
+ <rect x="0" y="0" width="460" height="652" rx="8" fill="#fff" stroke="#dddcd8" stroke-width="2" />
+ <image x="5" y="5" width="450" height="642" xlink:href="{{ART2}}" preserveAspectRatio="xMidYMid meet"/>
+ 
+ </g><g transform="translate(236.5,1246) rotate(7) translate(-232.5,-315)">
+ <rect x="10" y="17" width="465" height="630" rx="10" fill="{{DARK}}" stroke="none" stroke-width="0" opacity=".24" filter="url(#shadow)"/>
+ <rect x="0" y="0" width="465" height="630" rx="8" fill="#fff" stroke="#dddcd8" stroke-width="2" />
+ <image x="5" y="5" width="455" height="620" xlink:href="{{ART3}}" preserveAspectRatio="xMidYMid meet"/>
+ 
+ </g><g transform="translate(761,1240) rotate(-9) translate(-232,-315)">
+ <rect x="10" y="17" width="464" height="630" rx="10" fill="{{DARK}}" stroke="none" stroke-width="0" opacity=".24" filter="url(#shadow)"/>
+ <rect x="0" y="0" width="464" height="630" rx="8" fill="#fff" stroke="#dddcd8" stroke-width="2" />
+ <image x="5" y="5" width="454" height="620" xlink:href="{{ART4}}" preserveAspectRatio="xMidYMid meet"/>
+ 
+ </g><path d="M43 516 L957 486 L968 548 Q916 568 920 606 Q925 646 973 654 L978 900 Q928 900 924 946 Q923 986 978 1000 L964 1044 L46 1071 L35 1007 Q87 991 82 951 Q78 915 30 913 L21 667 Q73 666 77 618 Q77 575 27 563Z" fill="{{DARK}}" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 16)" opacity=".55"/><path d="M43 516 L957 486 L968 548 Q916 568 920 606 Q925 646 973 654 L978 900 Q928 900 924 946 Q923 986 978 1000 L964 1044 L46 1071 L35 1007 Q87 991 82 951 Q78 915 30 913 L21 667 Q73 666 77 618 Q77 575 27 563Z" fill="{{PAPER}}" stroke="{{INK}}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M70 555 L930 527 M73 1028 L932 1002" fill="none" stroke="{{ACCENT}}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="13 13"/><text x="500" y="662" font-family="DejaVu Sans" font-size="116" font-weight="700" text-anchor="middle" fill="{{ACCENT}}" >{{COUNT}} FREE</text>{{SUBJECT}}<text x="500" y="842" font-family="DejaVu Sans Condensed" font-size="69" font-weight="700" text-anchor="middle" fill="{{INK}}" >COLORING PAGES</text><rect x="196" y="891" width="608" height="76" rx="38" fill="{{ACCENT}}" stroke="none" stroke-width="0" /><text x="500" y="942.6800000000001" font-family="DejaVu Sans" font-size="31" font-weight="700" text-anchor="middle" fill="{{LIGHT}}" >DOWNLOAD &amp; PRINT</text><g transform="translate(123,687) rotate(0)"><path d="M0 -21 Q3.78 -3.99 21 0 Q3.78 3.99 0 21 Q-3.78 3.99 -21 0 Q-3.78 -3.99 0 -21Z" fill="{{ACCENT}}" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" /></g><g transform="translate(882,687) rotate(0)"><path d="M0 -22 Q3.96 -4.18 22 0 Q3.96 4.18 0 22 Q-3.96 4.18 -22 0 Q-3.96 -4.18 0 -22Z" fill="{{ACCENT}}" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" /></g><rect x="247" y="1432" width="506" height="50" rx="25" fill="{{DARK}}" stroke="none" stroke-width="0" /><text x="500" y="1466" font-family="DejaVu Sans" font-size="24" font-weight="700" text-anchor="middle" fill="{{LIGHT}}" >SOPHIAARTHOUSE.COM</text></svg>

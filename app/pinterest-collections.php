@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/blog.php';
 require_once __DIR__.'/pinterest-ai.php';
 require_once __DIR__.'/drawing-library.php';
+require_once __DIR__.'/pinterest-cover-templates.php';
 
 function pc_json(mixed $value): string {return json_encode($value,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);}
 function pc_decode(?string $value): array {return $value===null?[]:json_decode($value,true,64,JSON_THROW_ON_ERROR);}
@@ -81,7 +82,9 @@ function pc_dependencies(): array {
     if(!function_exists('curl_init'))$errors[]='Install PHP cURL.';
     if(!function_exists('imagecreatetruecolor')||!function_exists('imagettftext')||!function_exists('imagecreatefromjpeg'))$errors[]='Install php8.3-gd with FreeType.';
     if(!class_exists('ZipArchive'))$errors[]='Install php8.3-zip.';
-    if(!is_readable(pc_font())||!is_readable(pc_font(false)))$errors[]='Install fonts-dejavu-core.';
+    if(!is_readable(pc_font())||!is_readable(pc_font(false))||!is_readable('/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'))$errors[]='Install fonts-dejavu-core.';
+    if(!pc_cover_renderer()||!function_exists('proc_open'))$errors[]='Install librsvg2-bin and enable PHP proc_open for the eight cover designs.';
+    if(!function_exists('imagecreatefrompng'))$errors[]='Install PHP GD with PNG support.';
     foreach([config()['public_upload_dir'],'/var/lib/sophiaarthouse/pinterest-ai'] as $dir)if(!is_dir($dir)||!is_writable($dir))$errors[]='Repair Pinterest storage using bin/configure-pinterest-ai.php --repair-storage.';
     return array_values(array_unique($errors));
 }
@@ -176,60 +179,6 @@ function pc_sheet(array $job,int $index): void {
     q('UPDATE pinterest_collections SET drawings_json=? WHERE id=?',[pc_json($new),$job['id']]);
 }
 
-function pc_color($im,array $rgb): int {return imagecolorallocate($im,$rgb[0],$rgb[1],$rgb[2]);}
-function pc_text_width(string $text,int $size,bool $bold=true): int {
-    $b=imagettfbbox($size,0,pc_font($bold),$text);return $b?abs($b[2]-$b[0]):0;
-}
-function pc_wrap(string $text,int $size,int $width): array {
-    $lines=[];$line='';
-    foreach(preg_split('/\s+/u',$text) as $word){
-        $next=$line===''?$word:$line.' '.$word;
-        if($line!==''&&pc_text_width($next,$size)>$width){$lines[]=$line;$line=$word;}else $line=$next;
-    }
-    if($line!=='')$lines[]=$line;return $lines;
-}
-function pc_center($im,string $text,int $size,int $y,int $color,bool $bold=true): void {
-    while(pc_text_width($text,$size,$bold)>940&&$size>12)$size--;
-    imagettftext($im,$size,0,max(20,intdiv(1024-pc_text_width($text,$size,$bold),2)),$y,$color,pc_font($bold),$text);
-}
-function pc_cover_card($im,string $path,int $x,int $y,int $w,int $h): void {
-    $source=imagecreatefromjpeg(pc_local_path($path));if(!$source)throw new DomainException('Drawing image unavailable.');
-    imagefilledrectangle($im,$x+9,$y+10,$x+$w+9,$y+$h+10,imagecolorallocate($im,185,185,177));
-    imagefilledrectangle($im,$x,$y,$x+$w,$y+$h,imagecolorallocate($im,255,255,255));
-    $scale=min(($w-14)/imagesx($source),($h-14)/imagesy($source));
-    $ww=(int)round(imagesx($source)*$scale);$hh=(int)round(imagesy($source)*$scale);
-    imagecopyresampled($im,$source,$x+intdiv($w-$ww,2),$y+intdiv($h-$hh,2),0,0,$ww,$hh,imagesx($source),imagesy($source));
-    imagedestroy($source);
-}
-function pc_cover(array $job,int $variant): array {
-    $palettes=[
-        [[240,224,220],[118,53,67],[255,255,255]],[[221,238,232],[32,80,72],[255,255,255]],
-        [[222,233,245],[31,64,93],[255,255,255]],[[247,232,196],[104,64,35],[255,255,255]],
-        [[233,222,242],[76,49,98],[255,255,255]]
-    ];
-    [$background,$header,$ink]=$palettes[$variant];$im=imagecreatetruecolor(1024,1536);
-    imagefill($im,0,0,pc_color($im,$background));$dark=pc_color($im,$header);$white=pc_color($im,$ink);
-    imagefilledrectangle($im,0,0,1024,365,$dark);
-    pc_center($im,'FREE PRINTABLES',23,60,$white,false);
-    $pin=$job['plan']['pins'][$variant];$headline=$pin['headline'];$size=67;
-    do{$lines=pc_wrap($headline,$size,910);if(count($lines)<=2)break;$size-=4;}while($size>48);
-    if(count($lines)>2){$size=45;$lines=pc_wrap($headline,$size,910);}
-    $lineHeight=(int)($size*1.4);$start=200-(int)(count($lines)-1)*intdiv($lineHeight,2);
-    foreach($lines as $i=>$line)pc_center($im,$line,$size,$start+$i*$lineHeight,$white);
-    pc_center($im,'PRINT · COLOR · ENJOY',24,328,$white,false);
-    $layouts=[
-        [[255,400,514,630],[70,1046,425,390],[529,1046,425,390]],
-        [[58,421,442,490],[524,421,442,490],[58,932,442,490],[524,932,442,490]],
-        [[62,407,900,690],[64,1120,430,295],[531,1120,430,295]],
-        [[65,410,442,510],[518,460,442,510],[65,945,442,470],[518,1000,442,420]],
-        [[68,410,889,590],[68,1025,425,405],[533,1025,425,405]],
-    ];
-    $drawings=$job['drawings'];$n=count($drawings);
-    foreach($layouts[$variant] as $i=>$box)pc_cover_card($im,$drawings[($variant*3+$i)%$n]['path'],...$box);
-    pc_center($im,'SOPHIAARTHOUSE.COM',23,1491,$dark,false);
-    $pin['image']=pc_save_jpeg($im,$job['id'],'cover-'.$variant);imagedestroy($im);
-    $pin['id']='cover-'.($variant+1);$pin['alt']=$headline.' — preview of the printable drawings';return $pin;
-}
 function pc_pack_path(string $id): string {return '/var/lib/sophiaarthouse/pinterest-ai/collection-'.pc_id($id).'.zip';}
 function pc_make_pack(array $job): void {
     $dest=pc_pack_path($job['id']);$tmp=tempnam(dirname($dest),'.collection-');
@@ -253,8 +202,18 @@ function pc_article_content(array $job): string {
 }
 function pc_finish(array $job): void {
     if($job['post_id'])return;
+    // Serialize the local finalization step so concurrent collections do not
+    // choose the same first template against the same history snapshot.
+    $key='sophia-cover-template-finalize-v1';
+    if((int)q('SELECT GET_LOCK(?,15)',[$key])->fetchColumn()!==1)throw new DomainException('Another collection is composing its covers. Continue generation in a moment.');
+    try{pc_finish_locked($job);}finally{q('SELECT RELEASE_LOCK(?)',[$key]);}
+}
+function pc_finish_locked(array $job): void {
+    if($job['post_id'])return;
     if(count($job['drawings'])!==$job['settings']['count'])throw new DomainException('Generate all drawings first.');
-    $pins=[];for($i=0;$i<5;$i++)$pins[]=pc_cover($job,$i);pc_make_pack($job);
+    $choices=pc_cover_choose(pc_cover_history());
+    $art=pc_cover_art_choices($choices,count($job['drawings']));
+    $pins=[];for($i=0;$i<5;$i++)$pins[]=pc_cover($job,$i,$choices[$i],$art[$i]);pc_make_pack($job);
     $plan=$job['plan'];$slug=blog_slug(mb_substr($plan['title'],0,150));$slug=rtrim(substr($slug,0,165),'-');
     if(str_starts_with($slug,'freebie-'))$slug=rtrim(substr('coloring-'.$slug,0,165),'-');
     if(q("SELECT 1 FROM blog_posts WHERE locale='en' AND slug=?",[$slug])->fetchColumn())$slug.='-'.substr($job['id'],0,8);

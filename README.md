@@ -289,7 +289,7 @@ Install on an existing server:
 
 ```sh
 cd /var/www/sophiaarthouse
-sudo apt install php8.3-gd php8.3-zip fonts-dejavu-core
+sudo apt install php8.3-gd php8.3-zip fonts-dejavu-core librsvg2-bin
 sudo php8.3 bin/install-pinterest-collections.php
 sudo systemctl restart php8.3-fpm
 ```
@@ -303,3 +303,15 @@ A collection persists after each request. Keep the browser open for automatic pr
 The Covers admin tab opens on Recommended today. One unused cover per published article is eligible at a time. The first pin is eligible on the article's publication date; after marking a pin used, the next eligible day is derived from that article's most recent used timestamp: 3–10 days after the first pin, 5–12 after the second, and 10–20 after the third and subsequent pins. The pseudo-random delay and cover choice are stable across reloads; dates use the Cancún time zone. Overdue recommendations remain until marked used. Pending shows future scheduled covers and the next recommended date. The existing cover usage table is reused, including existing historical pins; no new migration is needed. This is a recommendation tool, not an automatic Pinterest publisher.
 
 Run the no-API/no-database scheduling unit tests with `php8.3 bin/test-cover-recommendations.php`.
+
+### Eight automatic Pinterest cover templates
+
+Install the lightweight SVG renderer on the hosting server (no database migration):
+
+```sh
+sudo apt install -y librsvg2-bin fonts-dejavu-core
+```
+
+PHP must allow `proc_open` and GD PNG decoding. The studio chooses five different templates from eight layouts, with five different palettes from twenty curated color schemes. The first cover cannot repeat any first template from the preceding three generated articles (including existing drafts). Remaining selections prioritize the three layouts absent from the immediately preceding five-cover post; exact template/palette pairs are excluded from the previous three posts. The generated article's primary cover is always the first selected design. Style and palette IDs are saved inside each collection's existing promotional manifest. Legacy manifests remain valid. Local SVG rendering uses the real drawings and does not make additional paid image API calls.
+
+Run `php8.3 bin/test-pinterest-collections.php` for no-API selection tests.
