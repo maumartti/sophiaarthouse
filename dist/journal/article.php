@@ -3,6 +3,7 @@ declare(strict_types=1);
 require dirname(__DIR__,2).'/app/blog.php';
 require_once dirname(__DIR__,2).'/app/valentine_pack.php';
 require_once dirname(__DIR__,2).'/app/freebie-packs.php';
+require_once dirname(__DIR__,2).'/app/blog-promotions.php';
 try {
     $lang=locale($_GET['lang']??'en');$slug=$_GET['slug']??'';
     if(!is_string($slug)||!preg_match('/^[a-z0-9-]{1,180}$/D',$slug)){http_response_code(404);exit('Article not found.');}
@@ -56,8 +57,14 @@ try {
         if (mb_strlen($description,'UTF-8')>500) $description=mb_substr($description,0,499,'UTF-8').'…';
         return '<img data-pin-url="'.e($pinUrl).'" data-pin-description="'.e($description).'"'.substr($tag,4);
     },$body)??$body;
+    $promotion=blog_promotion_manifest($post);
+    if($promotion!==null){
+        $extra=blog_promotion_pack($promotion).blog_promotion_covers($promotion,$post,$url);
+        $body=str_replace('</article></main>',$extra.'</article></main>',$body);
+    }
     $template=blog_template($lang);
     $template=preg_replace('~^.*?</head>~s', '',$template,1);
     $template=preg_replace_callback('~<main id="main">.*?</main>~s',fn()=>$body,$template,1);
-    header($hasPack?'Cache-Control: private, no-store':'Cache-Control: public, max-age=120');echo $head.$template;
+    header(($hasPack||$promotion!==null)?'Cache-Control: private, no-store':'Cache-Control: public, max-age=120');echo $head.$template;
 } catch(Throwable $ex){service_error($ex);}
+
