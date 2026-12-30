@@ -141,7 +141,8 @@ try {
             <?php if($page*$perPage<$count): ?><a class="sa-link" href="<?=e($link(['page'=>$page+1]))?>">Next</a><?php endif; ?>
         </nav>
     <?php endif; ?>
-    <script src="/admin/covers.js?v=2" defer></script>
+    <script src="/admin/covers.js?v=3" defer></script>
     <?php page_end();
 }catch(Throwable $ex){service_error($ex);}
+
 

@@ -18,10 +18,12 @@ function fixture(initial,reply) {
   const grid={children:[1,2,3],replaceWith:()=>{}};
   const card={querySelector:s=>s==='[data-cover-badge]'?badge:date, closest:()=>grid,remove:()=>{removed=true;grid.children.pop();}};
   let handler;
-  const form={action:'/admin/covers.php',querySelector:s=>s==='button[type="submit"]'?button:action,closest:()=>card,addEventListener:(event,cb)=>{handler=cb;}};
+  const endpoint='/admin/covers.php?status=all&article=0&q=&page=1';
+  // The actual hidden input masks form.action, reproducing the browser regression.
+  const form={action,getAttribute:name=>name==='action'?endpoint:null,querySelector:s=>s==='button[type="submit"]'?button:action,closest:()=>card,addEventListener:(event,cb)=>{handler=cb;}};
   class FormData {constructor(){this.values=new Map([['post_id','42'],['cover_key','a'.repeat(64)],['action',action.value]])}set(k,v){this.values.set(k,v)}get(k){return this.values.get(k)}}
   const document={getElementById:id=>ids[id]||null,querySelectorAll:()=>[form],createElement:()=>({appendChild(){}})};
-  const fetch=async(url,options)=>{assert.equal(options.body.get('response'),'json');return reply};
+  const fetch=async(url,options)=>{assert.equal(url,endpoint);assert.equal(options.body.get('response'),'json');return reply};
   const window={fetch,FormData,location:{reload(){reloaded=true}}};
   vm.runInNewContext(script,{document,window,fetch,FormData,Number,Error});
   return {ids,badge,date,button,action,click:()=>handler({preventDefault(){}}),removed:()=>removed,reloaded:()=>reloaded};
@@ -53,3 +55,4 @@ function fixture(initial,reply) {
   assert.equal(failed.button.textContent,'Mark as used');
   console.log('Cover status UI: confirmed used/pending toggles, unchanged total, database rejection preserves the card.');
 })().catch(error=>{console.error(error);process.exit(1)});
+

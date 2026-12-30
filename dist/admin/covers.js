@@ -28,7 +28,10 @@
       buttons.forEach(b => { b.disabled = true; });
       button.textContent = 'Saving…';
       try {
-        const reply = await fetch(form.action, {
+        // A hidden input named action shadows HTMLFormElement.action in real browsers.
+        const endpoint = form.getAttribute('action');
+        if (!endpoint) throw new Error('The cover form has no submission URL.');
+        const reply = await fetch(endpoint, {
           method: 'POST',
           body: data,
           credentials: 'same-origin',
@@ -97,3 +100,4 @@
     });
   }
 })();
+
