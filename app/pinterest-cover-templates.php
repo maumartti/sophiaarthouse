@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/pinterest-cover-extras.php';
 
 // SVG compositions use only local drawings and a curated, high-contrast palette.
 function pc_cover_templates(): array {
@@ -156,7 +157,8 @@ function pc_cover_subject_svg(string $subject,array $template,array $palette): s
     foreach($lines as $i=>$line)$svg.='<text x="500" y="'.($y+$i*$step).'" font-family="'.$family.'" font-size="'.$size.'" font-weight="700" text-anchor="middle" fill="'.$palette[$template['subject_color']].'">'.pc_cover_xml($line).'</text>';
     return $svg;
 }
-function pc_cover_svg(array $choice,array $job,int $variant,array $art): string {
+function pc_cover_svg(array $choice,array $job,int $variant,array $art,?bool &$colored=null): string {
+    $colored=false;
     $templates=pc_cover_templates();$palettes=pc_cover_palettes();
     $style=$choice['template_id']??'';$paletteId=$choice['palette_id']??'';
     if(!is_string($style)||!is_string($paletteId)||!isset($templates[$style],$palettes[$paletteId]))throw new DomainException('Invalid cover design.');
@@ -175,6 +177,24 @@ function pc_cover_svg(array $choice,array $job,int $variant,array $art): string 
         if(!is_string($bytes)||strlen($bytes)>8*1024*1024)throw new DomainException('Cover drawing is unavailable.');
         $vars['{{ART'.($i+1).'}}']='data:image/jpeg;base64,'.base64_encode($bytes);
     }
+    $extras=$choice['extras']??[];
+    if(!empty($extras['colored'])){
+        // Prefer the main, most visible sheet. Try the other real drawings
+        // if the artwork has no usable closed regions to color.
+        $hero=pc_cover_extra_slots()[$style][2];
+        $order=array_values(array_unique(array_merge([$hero],range(1,count($art)))));
+        foreach($order as $n){
+            $key='{{ART'.$n.'}}';
+            $raw=base64_decode(substr($vars[$key],strlen('data:image/jpeg;base64,')),true);
+            if($raw===false)continue;
+            $preview=pc_cover_colored_preview($raw,$palette);
+            if($preview!==null){
+                $vars[$key]='data:image/jpeg;base64,'.base64_encode($preview);
+                $colored=true;break;
+            }
+        }
+    }
+    $svg=pc_cover_extra_svg($svg,$style,$extras,$palette,$count);
     $svg=strtr($svg,$vars);
     if(preg_match('/\{\{[A-Z0-9_]+\}\}/',$svg))throw new DomainException('Cover template is incomplete.');
     return $svg;
@@ -200,11 +220,22 @@ function pc_cover_rasterize(string $svg) {
     }finally{foreach([$temp,$input,$output] as $file)if(is_file($file))@unlink($file);}
 }
 function pc_cover(array $job,int $variant,array $choice,array $art): array {
-    $pin=$job['plan']['pins'][$variant];$im=pc_cover_rasterize(pc_cover_svg($choice,$job,$variant,$art));
+    $pin=$job['plan']['pins'][$variant];$colored=false;
+    $im=pc_cover_rasterize(pc_cover_svg($choice,$job,$variant,$art,$colored));
     try{$pin['image']=pc_save_jpeg($im,$job['id'],'cover-'.$variant);}finally{imagedestroy($im);}
     $pin['id']='cover-'.($variant+1);
     $pin['alt']=$pin['headline'].' — preview of the printable drawings';
     $pin['template_id']=$choice['template_id'];$pin['palette_id']=$choice['palette_id'];
     $pin['template_name']=pc_cover_templates()[$choice['template_id']]['name'];
+    $extras=$choice['extras']??[];
+    $pin['cover_extras']=[
+        'cta'=>!empty($extras['cta']),
+        'cta_text'=>!empty($extras['cta'])?pc_cover_cta_label($extras['cta_text'],count($job['drawings'])):null,
+        'colored_requested'=>!empty($extras['colored']),
+        'colored'=>$colored,
+        'sticker'=>!empty($extras['sticker']),
+        'sticker_text'=>!empty($extras['sticker'])?implode(' ',pc_cover_sticker_lines($extras['sticker_text'],count($job['drawings']))):null,
+    ];
+    if($colored)$pin['alt'].=' with a partially colored example';
     return $pin;
 }

@@ -43,7 +43,7 @@ try {
     $jobs=pc_ready()?q('SELECT c.id,c.settings_json,c.updated_at,p.title,p.status FROM pinterest_collections c LEFT JOIN blog_posts p ON p.id=c.post_id WHERE c.owner_id=? ORDER BY c.updated_at DESC LIMIT 100',[$owner])->fetchAll():[];
     page_start('Pinterest collections');
 ?>
-<link rel="stylesheet" href="/admin/pinterest-collections.css?v=3">
+<link rel="stylesheet" href="/admin/pinterest-collections.css?v=4">
 <nav class="sa-nav">
     <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a class="active" href="/admin/pinterest.php">Pinterest</a>
 </nav>
@@ -74,6 +74,38 @@ try {
     <label class="sa-field">API image quality<select name="quality"><option value="low">Low · faster</option><option value="medium" selected>Medium</option><option value="high">High · more detail</option></select></label>
     <label class="sa-field">Extra instructions (optional)<textarea name="notes" rows="3" maxlength="500" placeholder="Audience, difficulty, specific subjects or visual style"></textarea></label>
     <div class="pc-request-summary" id="pc-estimate"></div>
+    <fieldset class="pc-cover-options">
+      <legend>Cover enhancements</legend>
+      <p class="pc-muted">Choose what you want to add to your five covers. Everything is rendered locally from the actual drawings.</p>
+      <label class="pc-extra-check">
+        <input type="checkbox" name="cover_cta" value="1" checked>
+        <span><strong>Red download button &amp; border</strong><small>Rounded red call to action with white text and a down arrow, placed in each design's own slot.</small></span>
+      </label>
+      <div class="pc-extra-sample pc-red-sample" aria-hidden="true"><span class="pc-cta-sample" id="pc-cta-sample">Free download <span>↓</span></span></div>
+      <label class="sa-field pc-extra-select" id="pc-cta-field">Download button text
+        <select name="cover_cta_text"><option value="auto">Random variation</option><option value="download">Free download</option><option value="all_pages">Get all 20 free pages</option><option value="print">Download &amp; print</option></select>
+      </label>
+      <label class="pc-extra-check">
+        <input type="checkbox" name="cover_colored" value="1" checked>
+        <span><strong>Partially colored preview</strong><small>Color a few areas of one real drawing to show coloring inspiration. The download stays black and white.</small></span>
+      </label>
+      <div class="pc-extra-sample pc-color-sample" aria-hidden="true">
+        <svg viewBox="0 0 92 64" width="92" height="64"><rect x="1" y="1" width="90" height="62" rx="4" fill="#fff" stroke="#d6d5cf"/><g stroke="#262626" stroke-width="1.6" stroke-linejoin="round"><path d="M41 53 C40 42 46 30 47 21" fill="none"/><path d="M44 46 Q20 49 25 34 Q36 35 44 46Z" fill="#a4d0b1"/><path d="M44 39 Q64 38 66 27 Q52 26 44 39Z" fill="#fff"/><path d="M46 29 C26 27 22 12 34 11 C42 9 45 16 46 20 C45 4 61 5 63 15 C63 21 57 25 52 27 C72 18 75 32 65 36 C57 39 51 33 48 29 C41 45 28 36 34 29Z" fill="#f8bfce"/><circle cx="47" cy="25" r="6" fill="#f8dea0"/></g></svg>
+        <span>Coloring inspiration</span>
+      </div>
+      <label class="pc-extra-check">
+        <input type="checkbox" name="cover_sticker" value="1" checked>
+        <span><strong>Promotional sticker</strong><small>A contrasting label matched to the cover palette.</small></span>
+      </label>
+      <div class="pc-extra-sample pc-sticker-sample" aria-hidden="true"><span id="pc-sticker-sample">PRINT AT HOME</span></div>
+      <label class="sa-field pc-extra-select" id="pc-sticker-field">Sticker text
+        <select name="cover_sticker_text"><option value="auto">Random variation</option><option value="print">Print at home</option><option value="free">100% free</option><option value="pages">20 printable pages</option></select>
+      </label>
+      <label class="sa-field">Apply enhancements to
+        <select name="cover_mix"><option value="balanced">Automatic varied mix (recommended)</option><option value="all">All five covers</option></select>
+      </label>
+      <p class="pc-extra-summary" id="pc-extra-summary" aria-live="polite"></p>
+    </fieldset>
     <details class="pc-template-preview">
       <summary>Automatic cover styles (8 designs)</summary>
       <p class="pc-muted">Five different designs and palettes are selected automatically. The first cover will not repeat the first style of the last three collections.</p>
@@ -100,7 +132,7 @@ try {
     <label class="sa-field">Excerpt<textarea name="excerpt" required rows="3" maxlength="500"></textarea></label>
     <div class="pc-two"><label class="sa-field">SEO title<input name="seo_title" required maxlength="240"></label><label class="sa-field">SEO description<textarea name="seo_description" rows="3" required maxlength="320"></textarea></label></div>
     <label class="sa-field">Article content<textarea name="content" rows="16" required></textarea></label>
-    <h3>Pinterest covers</h3><p class="pc-muted">Five distinct randomly selected templates in different palettes, composed from the actual drawings. The first cover avoids the first styles of the last three collections. Pin titles and descriptions are editable.</p>
+    <h3>Pinterest covers</h3><p class="pc-muted">Five distinct randomly selected templates and palettes, with the chosen enhancements. Pin titles and descriptions are editable.</p>
     <div id="pc-covers" class="pc-covers"></div>
     <div id="pc-draft-actions">
       <label class="pc-confirm"><input type="checkbox" name="reviewed" value="1"> I reviewed the artwork, article, and rights to publish.</label>
@@ -110,6 +142,6 @@ try {
   <div class="pc-actions" id="pc-published" hidden><a class="sa-button" id="pc-public-link" target="_blank" rel="noopener noreferrer">View article</a><a class="sa-button secondary" href="/admin/covers.php">Manage Pinterest covers</a></div>
 </section>
 </div></div>
-<script src="/admin/pinterest-collections.js?v=3" defer></script>
+<script src="/admin/pinterest-collections.js?v=4" defer></script>
 <?php page_end();
 }catch(Throwable $ex){service_error($ex);}

@@ -62,3 +62,59 @@ foreach(pc_cover_templates() as $id=>$layout){
     for($i=1;$i<=$layout['art'];$i++)pc_test(str_contains($svg,'{{ART'.$i.'}}'),'Actual drawing placeholder');
 }
 echo "Cover variety tests passed (no API requests).\n";
+
+// Optional enhancements must never change the legacy no-enhancement behavior.
+$classic=pc_cover_extra_choices([]);
+pc_test(count($classic)===5,'Five classic choices for legacy settings');
+foreach($classic as $extra)pc_test(!$extra['cta']&&!$extra['colored']&&!$extra['sticker'],'Legacy collection unchanged');
+$enhanced=pc_cover_extra_settings(['cover_cta'=>'1','cover_colored'=>'1','cover_sticker'=>'1','cover_mix'=>'balanced']);
+for($iteration=0;$iteration<25;$iteration++){
+    $mix=pc_cover_extra_choices($enhanced);
+    pc_test(count(array_filter(array_column($mix,'cta')))===2,'Two CTA variants');
+    pc_test(count(array_filter(array_column($mix,'colored')))===1,'One colored variant');
+    pc_test(count(array_filter(array_column($mix,'sticker')))===1,'One sticker variant');
+    pc_test(count(array_filter($mix,static fn($x)=>!$x['cta']&&!$x['colored']&&!$x['sticker']))===1,'One classic variant');
+    pc_test(count(array_unique(array_filter(array_column($mix,'cta_text'))))===2,'Auto CTA wording varies');
+}
+$all=pc_cover_extra_choices(array_replace($enhanced,['cover_mix'=>'all','cover_cta_text'=>'all_pages','cover_sticker_text'=>'pages']));
+foreach($all as $extra)pc_test($extra['cta']&&$extra['colored']&&$extra['sticker']&&$extra['cta_text']==='all_pages'&&$extra['sticker_text']==='pages','All enabled features and manual copy');
+$only=pc_cover_extra_choices(['cover_sticker'=>'1','cover_mix'=>'balanced']);
+pc_test(count(array_filter(array_column($only,'sticker')))===1&&!array_filter(array_column($only,'cta'))&&!array_filter(array_column($only,'colored')),'Disabled features are not rendered');
+try{pc_cover_extra_settings(['cover_cta_text'=>'invalid']);throw new RuntimeException('Invalid enhancement accepted');}catch(DomainException $e){}
+pc_test(pc_cover_cta_label('all_pages',7)==='Get all 7 free pages','Button uses actual count');
+pc_test(pc_cover_sticker_lines('pages',7)===['7 PRINTABLE','PAGES'],'Sticker uses actual count');
+foreach(pc_cover_templates() as $id=>$template){
+    $svg=(string)file_get_contents(dirname(__DIR__).'/content/cover-templates/'.$id.'.svg');
+    $palette=pc_cover_palettes()['lagoon'];
+    pc_test(pc_cover_extra_svg($svg,$id,$classic[0],$palette,20)===$svg,'Original design preserved: '.$id);
+    $new=pc_cover_extra_svg($svg,$id,$all[0],$palette,20);
+    pc_test(str_contains($new,'Get all 20 free pages')&&str_contains($new,'20 PRINTABLE'),'Both enhancements: '.$id);
+    pc_test(substr_count($new,'#E60023')===2,'Matching red CTA and frame: '.$id);
+    pc_test(substr_count($new,'id="pc-cover-cta"')===1,'One replaced slot: '.$id);
+    $stickerOnly=pc_cover_extra_svg($svg,$id,['sticker'=>true,'sticker_text'=>'free'],$palette,20);
+    pc_test(!str_contains($stickerOnly,'#E60023')&&str_contains($stickerOnly,'100% FREE'),'Sticker-only variation: '.$id);
+}
+if(function_exists('imagecreatetruecolor')){
+    $sample=imagecreatetruecolor(240,360);
+    imagefill($sample,0,0,0xffffff);
+    imagesetthickness($sample,4);
+    imagerectangle($sample,40,40,110,145,0);
+    imagerectangle($sample,130,60,200,165,0);
+    imagerectangle($sample,60,200,170,290,0);
+    ob_start();imagepng($sample);$bytes=ob_get_clean();imagedestroy($sample);
+    $preview=pc_cover_colored_preview($bytes,pc_cover_palettes()['lagoon']);
+    pc_test(is_string($preview)&&$preview!=='','Closed shapes get a color preview');
+    $colored=imagecreatefromstring($preview);
+    pc_test((imagecolorat($colored,3,3)&0xffffff)>0xf8f8f8,'Outer paper remains white');
+    $changed=0;
+    foreach([[65,80],[150,85],[100,240]] as [$x,$y]){
+        $rgb=imagecolorat($colored,$x,$y);$channels=[($rgb>>16)&255,($rgb>>8)&255,$rgb&255];
+        if(max($channels)-min($channels)>12)$changed++;
+    }
+    pc_test($changed>0&&$changed<3,'Some but not every region is colored');
+    imagedestroy($colored);
+    $blank=imagecreatetruecolor(100,150);imagefill($blank,0,0,0xffffff);
+    ob_start();imagepng($blank);$bytes=ob_get_clean();imagedestroy($blank);
+    pc_test(pc_cover_colored_preview($bytes,pc_cover_palettes()['lagoon'])===null,'No false color on blank paper');
+}
+echo "Cover enhancement tests passed (no API requests).\n";

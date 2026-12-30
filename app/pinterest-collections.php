@@ -48,7 +48,7 @@ function pc_settings(array $input): array {
     if(mb_strlen($s['topic'])<3||$s['category']===''||$s['count']<4||$s['count']>60||!in_array($s['grid'],[4,6,9],true)
         ||!in_array($s['quality'],['low','medium','high'],true)||!in_array($s['style'],['simple','balanced','detailed'],true)
         ||$s['type']!=='coloring')throw new DomainException('Check the topic, category, quantity, grid and quality.');
-    return $s;
+    return $s+pc_cover_extra_settings($input);
 }
 function pc_text(mixed $v,int $limit): string {
     if(!is_string($v))return '';
@@ -213,7 +213,12 @@ function pc_finish_locked(array $job): void {
     if(count($job['drawings'])!==$job['settings']['count'])throw new DomainException('Generate all drawings first.');
     $choices=pc_cover_choose(pc_cover_history());
     $art=pc_cover_art_choices($choices,count($job['drawings']));
-    $pins=[];for($i=0;$i<5;$i++)$pins[]=pc_cover($job,$i,$choices[$i],$art[$i]);pc_make_pack($job);
+    $extras=pc_cover_extra_choices($job['settings']);
+    $pins=[];for($i=0;$i<5;$i++){
+        $choices[$i]['extras']=$extras[$i];
+        $pins[]=pc_cover($job,$i,$choices[$i],$art[$i]);
+    }
+    pc_make_pack($job);
     $plan=$job['plan'];$slug=blog_slug(mb_substr($plan['title'],0,150));$slug=rtrim(substr($slug,0,165),'-');
     if(str_starts_with($slug,'freebie-'))$slug=rtrim(substr('coloring-'.$slug,0,165),'-');
     if(q("SELECT 1 FROM blog_posts WHERE locale='en' AND slug=?",[$slug])->fetchColumn())$slug.='-'.substr($job['id'],0,8);

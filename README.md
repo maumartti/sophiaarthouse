@@ -315,3 +315,11 @@ sudo apt install -y librsvg2-bin fonts-dejavu-core
 PHP must allow `proc_open` and GD PNG decoding. The studio chooses five different templates from eight layouts, with five different palettes from twenty curated color schemes. The first cover cannot repeat any first template from the preceding three generated articles (including existing drafts). Remaining selections prioritize the three layouts absent from the immediately preceding five-cover post; exact template/palette pairs are excluded from the previous three posts. The generated article's primary cover is always the first selected design. Style and palette IDs are saved inside each collection's existing promotional manifest. Legacy manifests remain valid. Local SVG rendering uses the real drawings and does not make additional paid image API calls.
 
 Run `php8.3 bin/test-pinterest-collections.php` for no-API selection tests.
+
+### Optional cover enhancements
+
+Before generating a collection, the white **Cover enhancements** panel lets you enable a red rounded download button with matching red border, a partially colored example, and a promotional sticker. The download and sticker text can be selected manually or varied automatically. The recommended mix assigns two red CTA covers, one colored-preview cover, one sticker cover and one classic cover to random positions; disabled enhancements leave classic covers. Choose **All five covers** to apply every enabled option throughout the set. The CTA replaces the original callout at its template-specific location, and the sticker shares that reserved area when both are enabled.
+
+The color example is produced locally from a real drawing using enclosed-region coloring. The original printable images and ZIP remain black and white. If no drawing on the selected cover has suitable enclosed areas, the preview is skipped and the review screen indicates that. No extra API calls, new software packages, database migrations, or edits to existing published collections are required. Settings and the applied options are persisted using the existing JSON fields.
+
+After pulling the code, run `php8.3 bin/test-pinterest-collections.php` to verify the choices and cover enhancements without API calls.

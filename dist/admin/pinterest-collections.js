@@ -19,7 +19,33 @@
     form.elements.custom_category.disabled=!custom||running;
   }
   form.elements.category.addEventListener('change',syncCategory);syncCategory();
-  form.addEventListener('input',estimate);estimate();
+  const extras=['cta','colored','sticker'];
+  function syncExtras(){
+    const enabled=Object.fromEntries(extras.map(key=>[key,form.elements['cover_'+key].checked]));
+    for(const key of ['cta','sticker']){
+      $('pc-'+key+'-field').hidden=!enabled[key];
+      form.elements['cover_'+key+'_text'].disabled=running||!enabled[key];
+    }
+    document.querySelector('.pc-red-sample').classList.toggle('is-off',!enabled.cta);
+    document.querySelector('.pc-color-sample').classList.toggle('is-off',!enabled.colored);
+    document.querySelector('.pc-sticker-sample').classList.toggle('is-off',!enabled.sticker);
+    const n=Number(form.elements.count.value)||20;
+    const ctaText={auto:'Free download',download:'Free download',all_pages:'Get all '+n+' free pages',print:'Download & print'};
+    const stickerText={auto:'PRINT AT HOME',print:'PRINT AT HOME',free:'100% FREE',pages:n+' PRINTABLE PAGES'};
+    form.elements.cover_cta_text.querySelector('option[value=all_pages]').textContent=ctaText.all_pages;
+    form.elements.cover_sticker_text.querySelector('option[value=pages]').textContent=n+' printable pages';
+    $('pc-cta-sample').replaceChildren(document.createTextNode(ctaText[form.elements.cover_cta_text.value]+' '),element('span','↓'));
+    $('pc-sticker-sample').textContent=stickerText[form.elements.cover_sticker_text.value];
+    const names=[enabled.cta?'red button + border':null,enabled.colored?'partially colored preview':null,enabled.sticker?'sticker':null].filter(Boolean);
+    if(!names.length)$('pc-extra-summary').textContent='Five classic covers (no optional enhancements).';
+    else if(form.elements.cover_mix.value==='all')$('pc-extra-summary').textContent='All five covers will include: '+names.join(', ')+'.';
+    else{
+      const counts=[enabled.cta?'2 red button + border':null,enabled.colored?'1 partially colored':null,enabled.sticker?'1 sticker':null].filter(Boolean);
+      const classics=5-(enabled.cta?2:0)-(enabled.colored?1:0)-(enabled.sticker?1:0);
+      $('pc-extra-summary').textContent='Random mix: '+[...counts,classics+' classic'].join(' · ')+'.';
+    }
+  }
+  form.addEventListener('input',()=>{estimate();syncExtras();});estimate();syncExtras();
   async function request(action,id,fields={}){
     const body=new FormData();
     for(const [key,value] of Object.entries({csrf,action,id,...fields}))body.set(key,value);
@@ -61,6 +87,14 @@
         const desc=element('label','Description','sa-field'),area=element('textarea');area.name='pinDescription'+i;area.value=p.description;area.required=true;area.maxLength=350;area.rows=4;desc.append(area);
         card.append(image(p.image,p.alt));
         if(p.template_name)card.append(element('small',(i===0?'Main cover · ':'')+p.template_name+' · '+(p.palette_id||''),'pc-cover-design'));
+        if(p.cover_extras){
+          const x=p.cover_extras,labels=[];
+          if(x.cta)labels.push(x.cta_text+' + red border');
+          if(x.colored)labels.push('Partially colored example');
+          else if(x.colored_requested)labels.push('Coloring preview skipped — no suitable closed areas');
+          if(x.sticker)labels.push(x.sticker_text);
+          card.append(element('small',labels.join(' · ')||'Classic design','pc-cover-enhancements'));
+        }
         card.append(label,desc);
         list.append(card);
       });
@@ -75,7 +109,7 @@
     running=active;generate.disabled=active||!canGenerate;history.disabled=active;
     resume.hidden=active||!job||!!job.post||!canGenerate;pause.hidden=!active;
     for(const field of form.querySelectorAll('input:not([type=hidden]),select,textarea'))field.disabled=active;
-    syncCategory();
+    syncCategory();syncExtras();
   }
   async function run(){
     if(running||!job||job.post)return;
