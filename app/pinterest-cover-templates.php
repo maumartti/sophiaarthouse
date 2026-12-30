@@ -13,6 +13,7 @@ function pc_cover_templates(): array {
         'comic-ticket'=>['name'=>'Comic Ticket','art'=>4,'subject_y'=>752,'subject_size'=>58,'subject_color'=>'INK','serif'=>false],
         'paper-spotlight'=>['name'=>'Paper Spotlight','art'=>3,'subject_y'=>251,'subject_size'=>62,'subject_color'=>'LIGHT','serif'=>false],
         'groovy-ribbon'=>['name'=>'Groovy Ribbon','art'=>3,'subject_y'=>1146,'subject_size'=>60,'subject_color'=>'LIGHT','serif'=>false],
+        'aesthetic-ink'=>['name'=>'Aesthetic Ink · Black & White','art'=>3,'subject_y'=>635,'subject_size'=>66,'subject_color'=>'INK','serif'=>false],
     ];
 }
 
@@ -45,8 +46,26 @@ function pc_cover_palettes(): array {
     return $out;
 }
 
+function pc_cover_primary(mixed $value): string {
+    if(!is_string($value)||($value!=='auto'&&!array_key_exists($value,pc_cover_templates())))
+        throw new DomainException('Invalid primary cover design.');
+    return $value;
+}
+function pc_cover_monochrome(string $style): bool {return $style==='aesthetic-ink';}
+function pc_cover_palette_for(string $style,string $paletteId): array {
+    if(pc_cover_monochrome($style)){
+        if($paletteId!=='monochrome')throw new DomainException('Invalid monochrome cover palette.');
+        return ['BG'=>'#FFFFFF','BG2'=>'#FFFFFF','PAPER'=>'#FFFFFF','INK'=>'#161616',
+            'ACCENT'=>'#161616','BRIGHT'=>'#FFFFFF','DARK'=>'#161616','LIGHT'=>'#FFFFFF'];
+    }
+    $palettes=pc_cover_palettes();
+    if(!isset($palettes[$paletteId]))throw new DomainException('Invalid cover palette.');
+    return $palettes[$paletteId];
+}
+
 /** $history contains arrays of ordered pin metadata, newest post first. */
-function pc_cover_choose(array $history): array {
+function pc_cover_choose(array $history,string $primary='auto'): array {
+    $primary=pc_cover_primary($primary);
     $templates=array_keys(pc_cover_templates());$palettes=array_keys(pc_cover_palettes());
     $history=array_slice($history,0,3);
     $excludedFirst=[];$seenPairs=[];$previous=[];$penalty=array_fill_keys($templates,0);
@@ -73,18 +92,23 @@ function pc_cover_choose(array $history): array {
     $chosen=[];$usedPalettes=[];$remaining=$templates;
     for($i=0;$i<5;$i++){
         $options=$i===0?array_values(array_filter($remaining,static fn($s)=>!isset($excludedFirst[$s]))):$remaining;
-        // Prefer styles absent from the immediately preceding post. With five
-        // of eight styles, two overlaps are unavoidable; use all three unused
-        // styles whenever compatible with the first-cover restriction.
+        // A manually selected primary style overrides the recent-first rule.
+        // Remaining styles still prioritize unused layouts from the last post.
+        // Five of nine layouts implies at least one overlap.
         $fresh=array_values(array_filter($options,static fn($s)=>!isset($previous[$s])));
         if($fresh)$options=$fresh;
-        $style=$weighted($options);
+        $style=$i===0&&$primary!=='auto'?$primary:$weighted($options);
         $remaining=array_values(array_diff($remaining,[$style]));
-        $available=array_values(array_filter($palettes,static fn($p)=>!isset($seenPairs[$style.'|'.$p])));
-        $distinct=array_values(array_filter($available,static fn($p)=>!isset($usedPalettes[$p])));
-        if($distinct)$available=$distinct;
-        if(!$available)throw new DomainException('No eligible cover palettes.');
-        $palette=$available[random_int(0,count($available)-1)];
+        if(pc_cover_monochrome($style)){
+            // This design deliberately has one fixed B&W palette.
+            $palette='monochrome';
+        }else{
+            $available=array_values(array_filter($palettes,static fn($p)=>!isset($seenPairs[$style.'|'.$p])));
+            $distinct=array_values(array_filter($available,static fn($p)=>!isset($usedPalettes[$p])));
+            if($distinct)$available=$distinct;
+            if(!$available)throw new DomainException('No eligible cover palettes.');
+            $palette=$available[random_int(0,count($available)-1)];
+        }
         $usedPalettes[$palette]=true;
         $chosen[]=['template_id'=>$style,'palette_id'=>$palette];
     }
@@ -93,7 +117,7 @@ function pc_cover_choose(array $history): array {
 
 function pc_cover_history(): array {
     // Existing legacy posts have no style metadata; their old rectangular
-    // templates do not collide with the eight new styles.
+    // templates do not collide with the nine new styles.
     $rows=q("SELECT p.id,c.manifest_json FROM blog_posts p JOIN pinterest_collections c ON c.post_id=p.id
         WHERE p.status IN ('draft','published') ORDER BY p.id DESC LIMIT 3")->fetchAll();
     $history=[];
@@ -118,10 +142,11 @@ function pc_cover_art_choices(array $choices,int $count): array {
     }
     return $out;
 }
-function pc_cover_subject(string $headline,string $title,int $count): string {
+function pc_cover_subject(string $headline,string $title,int $count,bool $aesthetic=false): string {
     foreach([$headline,$title] as $s){
         $s=preg_replace('/\b'.preg_quote((string)$count,'/').'\b/u',' ',$s)??'';
         $s=preg_replace('/\b(?:free|printables?|print at home|downloadable|download|to print|colou?ring\s+(?:pages?|sheets?|designs?))\b/iu',' ',$s)??'';
+        if($aesthetic)$s=preg_replace('/\baesthetic\b/iu',' ',$s)??'';
         $s=trim(preg_replace('/\s+/u',' ',$s)??''," \t\n\r\0\x0B-–—:|,.");
         if(mb_strlen($s)>=3)return mb_substr($s,0,64);
     }
@@ -159,15 +184,15 @@ function pc_cover_subject_svg(string $subject,array $template,array $palette): s
 }
 function pc_cover_svg(array $choice,array $job,int $variant,array $art,?bool &$colored=null): string {
     $colored=false;
-    $templates=pc_cover_templates();$palettes=pc_cover_palettes();
+    $templates=pc_cover_templates();
     $style=$choice['template_id']??'';$paletteId=$choice['palette_id']??'';
-    if(!is_string($style)||!is_string($paletteId)||!isset($templates[$style],$palettes[$paletteId]))throw new DomainException('Invalid cover design.');
-    $template=$templates[$style];$palette=$palettes[$paletteId];
+    if(!is_string($style)||!is_string($paletteId)||!isset($templates[$style]))throw new DomainException('Invalid cover design.');
+    $template=$templates[$style];$palette=pc_cover_palette_for($style,$paletteId);
     if(count($art)!==$template['art'])throw new DomainException('Invalid cover drawing selection.');
     $svg=file_get_contents(dirname(__DIR__).'/content/cover-templates/'.$style.'.svg');
     if(!is_string($svg))throw new DomainException('Cover template could not be loaded.');
     $pin=$job['plan']['pins'][$variant];$count=count($job['drawings']);
-    $subject=pc_cover_subject($pin['headline'],$job['plan']['title'],$count);
+    $subject=pc_cover_subject($pin['headline'],$job['plan']['title'],$count,pc_cover_monochrome($style));
     $vars=['{{COUNT}}'=>(string)$count,'{{SUBJECT}}'=>pc_cover_subject_svg($subject,$template,$palette)];
     foreach($palette as $key=>$value)$vars['{{'.$key.'}}']=$value;
     foreach($art as $i=>$index){
@@ -177,7 +202,7 @@ function pc_cover_svg(array $choice,array $job,int $variant,array $art,?bool &$c
         if(!is_string($bytes)||strlen($bytes)>8*1024*1024)throw new DomainException('Cover drawing is unavailable.');
         $vars['{{ART'.($i+1).'}}']='data:image/jpeg;base64,'.base64_encode($bytes);
     }
-    $extras=$choice['extras']??[];
+    $extras=pc_cover_monochrome($style)?[]:($choice['extras']??[]);
     if(!empty($extras['colored'])){
         // Prefer the main, most visible sheet. Try the other real drawings
         // if the artwork has no usable closed regions to color.
@@ -222,12 +247,15 @@ function pc_cover_rasterize(string $svg) {
 function pc_cover(array $job,int $variant,array $choice,array $art): array {
     $pin=$job['plan']['pins'][$variant];$colored=false;
     $im=pc_cover_rasterize(pc_cover_svg($choice,$job,$variant,$art,$colored));
-    try{$pin['image']=pc_save_jpeg($im,$job['id'],'cover-'.$variant);}finally{imagedestroy($im);}
+    try{
+        if(pc_cover_monochrome($choice['template_id'])&&!imagefilter($im,IMG_FILTER_GRAYSCALE))throw new DomainException('Could not render the monochrome cover.');
+        $pin['image']=pc_save_jpeg($im,$job['id'],'cover-'.$variant);
+    }finally{imagedestroy($im);}
     $pin['id']='cover-'.($variant+1);
     $pin['alt']=$pin['headline'].' — preview of the printable drawings';
     $pin['template_id']=$choice['template_id'];$pin['palette_id']=$choice['palette_id'];
     $pin['template_name']=pc_cover_templates()[$choice['template_id']]['name'];
-    $extras=$choice['extras']??[];
+    $extras=pc_cover_monochrome($choice['template_id'])?[]:($choice['extras']??[]);
     $pin['cover_extras']=[
         'cta'=>!empty($extras['cta']),
         'cta_text'=>!empty($extras['cta'])?pc_cover_cta_label($extras['cta_text'],count($job['drawings'])):null,

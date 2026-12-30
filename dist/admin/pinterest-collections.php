@@ -43,7 +43,7 @@ try {
     $jobs=pc_ready()?q('SELECT c.id,c.settings_json,c.updated_at,p.title,p.status FROM pinterest_collections c LEFT JOIN blog_posts p ON p.id=c.post_id WHERE c.owner_id=? ORDER BY c.updated_at DESC LIMIT 100',[$owner])->fetchAll():[];
     page_start('Pinterest collections');
 ?>
-<link rel="stylesheet" href="/admin/pinterest-collections.css?v=4">
+<link rel="stylesheet" href="/admin/pinterest-collections.css?v=5">
 <nav class="sa-nav">
     <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a class="active" href="/admin/pinterest.php">Pinterest</a>
 </nav>
@@ -74,9 +74,26 @@ try {
     <label class="sa-field">API image quality<select name="quality"><option value="low">Low · faster</option><option value="medium" selected>Medium</option><option value="high">High · more detail</option></select></label>
     <label class="sa-field">Extra instructions (optional)<textarea name="notes" rows="3" maxlength="500" placeholder="Audience, difficulty, specific subjects or visual style"></textarea></label>
     <div class="pc-request-summary" id="pc-estimate"></div>
+    <fieldset class="pc-primary-picker">
+      <legend>Primary cover design</legend>
+      <label class="pc-primary-auto">
+        <input type="radio" name="cover_primary" value="auto" checked>
+        <span><strong>Automatic selection</strong><small>Avoid the primary designs from the last three collections.</small></span>
+      </label>
+      <div class="pc-primary-grid">
+        <?php $coverIndex=0; foreach(pc_cover_templates() as $key=>$template): ?>
+        <label class="pc-primary-choice">
+          <input type="radio" name="cover_primary" value="<?=e($key)?>">
+          <span class="pc-primary-thumb" style="--thumb-x:<?=($coverIndex%3)*50?>%;--thumb-y:<?=intdiv($coverIndex,3)*50?>%" aria-hidden="true"></span>
+          <span class="pc-primary-name"><?=e($template['name'])?></span>
+        </label>
+        <?php $coverIndex++; endforeach; ?>
+      </div>
+      <p class="pc-muted pc-primary-explanation">Choose one design to make it the first cover. The other four are selected automatically. Aesthetic Ink always stays black and white.</p>
+    </fieldset>
     <fieldset class="pc-cover-options">
       <legend>Cover enhancements</legend>
-      <p class="pc-muted">Choose what you want to add to your five covers. Everything is rendered locally from the actual drawings.</p>
+      <p class="pc-muted">Choose enhancements for the color designs. Aesthetic Ink stays black and white. Everything is rendered locally from the actual drawings.</p>
       <label class="pc-extra-check">
         <input type="checkbox" name="cover_cta" value="1" checked>
         <span><strong>Red download button &amp; border</strong><small>Rounded red call to action with white text and a down arrow, placed in each design's own slot.</small></span>
@@ -102,15 +119,10 @@ try {
         <select name="cover_sticker_text"><option value="auto">Random variation</option><option value="print">Print at home</option><option value="free">100% free</option><option value="pages">20 printable pages</option></select>
       </label>
       <label class="sa-field">Apply enhancements to
-        <select name="cover_mix"><option value="balanced">Automatic varied mix (recommended)</option><option value="all">All five covers</option></select>
+        <select name="cover_mix"><option value="balanced">Automatic varied mix (recommended)</option><option value="all">All color covers</option></select>
       </label>
       <p class="pc-extra-summary" id="pc-extra-summary" aria-live="polite"></p>
     </fieldset>
-    <details class="pc-template-preview">
-      <summary>Automatic cover styles (8 designs)</summary>
-      <p class="pc-muted">Five different designs and palettes are selected automatically. The first cover will not repeat the first style of the last three collections.</p>
-      <a href="/assets/cover-templates/preview.jpg" target="_blank" rel="noopener noreferrer"><img src="/assets/cover-templates/preview.jpg" alt="Preview of eight automatic coloring page cover designs" loading="lazy"></a>
-    </details>
     <p class="pc-muted">A larger grid uses fewer paid image requests, but each cropped drawing has less original detail. Use original subjects or designs you have permission to publish.</p>
     <button id="pc-generate" class="sa-button" type="submit" <?=$errors?'disabled':''?>>Generate collection</button>
   </form>
@@ -132,7 +144,7 @@ try {
     <label class="sa-field">Excerpt<textarea name="excerpt" required rows="3" maxlength="500"></textarea></label>
     <div class="pc-two"><label class="sa-field">SEO title<input name="seo_title" required maxlength="240"></label><label class="sa-field">SEO description<textarea name="seo_description" rows="3" required maxlength="320"></textarea></label></div>
     <label class="sa-field">Article content<textarea name="content" rows="16" required></textarea></label>
-    <h3>Pinterest covers</h3><p class="pc-muted">Five distinct randomly selected templates and palettes, with the chosen enhancements. Pin titles and descriptions are editable.</p>
+    <h3>Pinterest covers</h3><p class="pc-muted">Five different templates, with your chosen primary design and optional enhancements. Pin titles and descriptions are editable.</p>
     <div id="pc-covers" class="pc-covers"></div>
     <div id="pc-draft-actions">
       <label class="pc-confirm"><input type="checkbox" name="reviewed" value="1"> I reviewed the artwork, article, and rights to publish.</label>
@@ -142,6 +154,6 @@ try {
   <div class="pc-actions" id="pc-published" hidden><a class="sa-button" id="pc-public-link" target="_blank" rel="noopener noreferrer">View article</a><a class="sa-button secondary" href="/admin/covers.php">Manage Pinterest covers</a></div>
 </section>
 </div></div>
-<script src="/admin/pinterest-collections.js?v=4" defer></script>
+<script src="/admin/pinterest-collections.js?v=5" defer></script>
 <?php page_end();
 }catch(Throwable $ex){service_error($ex);}

@@ -16,16 +16,19 @@ function pc_cover_extra_settings(array $input): array {
         'cover_sticker'=>$flag('cover_sticker'),'cover_cta_text'=>$cta,'cover_sticker_text'=>$sticker];
 }
 
-function pc_cover_extra_choices(array $settings): array {
+function pc_cover_extra_choices(array $settings,array $covers=[]): array {
     $s=pc_cover_extra_settings($settings);
     $out=array_fill(0,5,['cta'=>false,'colored'=>false,'sticker'=>false,'cta_text'=>null,'sticker_text'=>null]);
-    $slots=[0,1,2,3,4];shuffle($slots);
+    $slots=[0,1,2,3,4];
+    // Aesthetic Ink deliberately stays monochrome and unembellished.
+    $slots=array_values(array_filter($slots,static fn($i)=>!pc_cover_monochrome($covers[$i]['template_id']??'')));
+    shuffle($slots);
     // A varied set reserves two CTA designs, one colored example, one sticker
     // and one classic cover. Disabled treatments leave additional classics.
     $groups=['cta'=>array_slice($slots,0,2),'colored'=>[$slots[2]],'sticker'=>[$slots[3]]];
     foreach($groups as $key=>$indices){
         if(!$s['cover_'.$key])continue;
-        if($s['cover_mix']==='all')$indices=range(0,4);
+        if($s['cover_mix']==='all')$indices=$slots;
         foreach($indices as $index)$out[$index][$key]=true;
     }
     foreach(['cta'=>['download','all_pages','print'],'sticker'=>['print','free','pages']] as $key=>$values){
@@ -97,7 +100,7 @@ function pc_cover_sticker_svg(array $lines,array $palette,int $x,int $y,int $wid
     return $svg.'</g>';
 }
 function pc_cover_extra_svg(string $svg,string $style,array $extras,array $palette,int $count): string {
-    if(empty($extras['cta'])&&empty($extras['sticker']))return $svg;
+    if(pc_cover_monochrome($style)||(empty($extras['cta'])&&empty($extras['sticker'])))return $svg;
     [$y,$height]=pc_cover_extra_slots()[$style];
     $both=!empty($extras['cta'])&&!empty($extras['sticker']);
     $markup='';

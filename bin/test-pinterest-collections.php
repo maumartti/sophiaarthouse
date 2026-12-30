@@ -33,7 +33,7 @@ pc_test(count(blog_content_images($body))===20,'Article includes all drawings');
 foreach(blog_content_images($body) as $d)pc_test($d['download'],'Every drawing has a download');
 echo "Collection tests passed (no API requests).\n";
 
-pc_test(count(pc_cover_templates())===8,'Eight cover templates');
+pc_test(count(pc_cover_templates())===9,'Nine cover templates');
 pc_test(count(pc_cover_palettes())===20,'Twenty curated palettes');
 $history=[];
 for($post=0;$post<50;$post++){
@@ -43,9 +43,9 @@ for($post=0;$post<50;$post++){
     pc_test(count(array_unique(array_column($selected,'palette_id')))===5,'Different palettes per post');
     foreach($history as $old){
         pc_test($selected[0]['template_id']!==$old[0]['template_id'],'First style never repeats the three recent first covers');
-        foreach($selected as $choice)foreach($old as $prior)pc_test($choice!==$prior,'No exact template/palette pair repeats');
+        foreach($selected as $choice)foreach($old as $prior)if(!pc_cover_monochrome($choice['template_id']))pc_test($choice!==$prior,'No exact color template/palette pair repeats');
     }
-    if($history)pc_test(count(array_intersect($styles,array_column($history[0],'template_id')))===2,'Maximum variation from previous five covers');
+    if($history)pc_test(count(array_intersect($styles,array_column($history[0],'template_id')))===1,'Maximum variation from previous five covers');
     $art=pc_cover_art_choices($selected,20);
     foreach($art as $i=>$indices){
         pc_test(count($indices)===pc_cover_templates()[$selected[$i]['template_id']]['art'],'Correct art count');
@@ -54,6 +54,23 @@ for($post=0;$post<50;$post++){
     array_unshift($history,$selected);$history=array_slice($history,0,3);
 }
 pc_test(pc_cover_subject('20 Free Ocean & Nature Coloring Pages','Ocean animals',20)==='Ocean & Nature','Extract cover subject');
+pc_test(pc_cover_subject('20 Free Aesthetic Ocean & Nature Coloring Pages','Ocean animals',20,true)==='Ocean & Nature','Avoid duplicate Aesthetic heading');
+pc_test($s['cover_primary']==='auto','Legacy or unchecked primary defaults to automatic');
+pc_test(pc_settings(array_replace($s,['cover_primary'=>'aesthetic-ink']))['cover_primary']==='aesthetic-ink','Save manual primary in collection settings');
+try{pc_settings(array_replace($s,['cover_primary'=>'bogus']));throw new RuntimeException('Invalid primary accepted');}catch(DomainException $e){}
+try{pc_settings(array_replace($s,['cover_primary'=>['aesthetic-ink']]));throw new RuntimeException('Invalid primary array accepted');}catch(DomainException $e){}
+foreach(array_keys(pc_cover_templates()) as $primary){
+    // Manual selection must override even a prior use of that first cover.
+    $old=pc_cover_choose([],$primary);
+    $chosen=pc_cover_choose([$old],$primary);
+    pc_test($chosen[0]['template_id']===$primary,'Manual primary is respected: '.$primary);
+    pc_test(count(array_unique(array_column($chosen,'template_id')))===5,'Manual primary still creates five different designs');
+    pc_test(count(array_intersect(array_column($chosen,'template_id'),array_column($old,'template_id')))===1,'Manual primary still maximizes variation for remaining four');
+    foreach($chosen as $choice){
+        $palette=pc_cover_palette_for($choice['template_id'],$choice['palette_id']);
+        if(pc_cover_monochrome($choice['template_id']))pc_test($choice['palette_id']==='monochrome'&&$palette['BG']==='#FFFFFF'&&$palette['INK']==='#161616','Aesthetic monochrome palette is fixed');
+    }
+}
 foreach(pc_cover_templates() as $id=>$layout){
     $file=dirname(__DIR__).'/content/cover-templates/'.$id.'.svg';
     pc_test(is_file($file),'Template exists: '.$id);
@@ -85,6 +102,11 @@ pc_test(pc_cover_cta_label('all_pages',7)==='Get all 7 free pages','Button uses 
 pc_test(pc_cover_sticker_lines('pages',7)===['7 PRINTABLE','PAGES'],'Sticker uses actual count');
 foreach(pc_cover_templates() as $id=>$template){
     $svg=(string)file_get_contents(dirname(__DIR__).'/content/cover-templates/'.$id.'.svg');
+    if(pc_cover_monochrome($id)){
+        pc_test(str_contains($svg,'>Aesthetic</text>')&&str_contains($svg,'>COLORING PAGES</text>'),'English aesthetic copy');
+        pc_test(pc_cover_extra_svg($svg,$id,$all[0],pc_cover_palette_for($id,'monochrome'),20)===$svg,'Never add color treatments to Aesthetic Ink');
+        continue;
+    }
     $palette=pc_cover_palettes()['lagoon'];
     pc_test(pc_cover_extra_svg($svg,$id,$classic[0],$palette,20)===$svg,'Original design preserved: '.$id);
     $new=pc_cover_extra_svg($svg,$id,$all[0],$palette,20);
@@ -93,6 +115,16 @@ foreach(pc_cover_templates() as $id=>$template){
     pc_test(substr_count($new,'id="pc-cover-cta"')===1,'One replaced slot: '.$id);
     $stickerOnly=pc_cover_extra_svg($svg,$id,['sticker'=>true,'sticker_text'=>'free'],$palette,20);
     pc_test(!str_contains($stickerOnly,'#E60023')&&str_contains($stickerOnly,'100% FREE'),'Sticker-only variation: '.$id);
+}
+$monoCovers=pc_cover_choose([],'aesthetic-ink');
+foreach(['balanced','all'] as $mode){
+    $mix=pc_cover_extra_choices(array_replace($enhanced,['cover_mix'=>$mode]),$monoCovers);
+    pc_test(!$mix[0]['cta']&&!$mix[0]['colored']&&!$mix[0]['sticker'],'Monochrome primary stays classic in '.$mode.' mode');
+    if($mode==='balanced'){
+        pc_test(count(array_filter(array_column($mix,'cta')))===2,'Balanced mode preserves both CTA covers');
+        pc_test(count(array_filter(array_column($mix,'colored')))===1,'Balanced mode preserves colored preview');
+        pc_test(count(array_filter(array_column($mix,'sticker')))===1,'Balanced mode preserves sticker');
+    }else foreach(array_slice($mix,1) as $extra)pc_test($extra['cta']&&$extra['colored']&&$extra['sticker'],'All other covers receive selected enhancements');
 }
 if(function_exists('imagecreatetruecolor')){
     $sample=imagecreatetruecolor(240,360);

@@ -48,7 +48,7 @@ function pc_settings(array $input): array {
     if(mb_strlen($s['topic'])<3||$s['category']===''||$s['count']<4||$s['count']>60||!in_array($s['grid'],[4,6,9],true)
         ||!in_array($s['quality'],['low','medium','high'],true)||!in_array($s['style'],['simple','balanced','detailed'],true)
         ||$s['type']!=='coloring')throw new DomainException('Check the topic, category, quantity, grid and quality.');
-    return $s+pc_cover_extra_settings($input);
+    return $s+['cover_primary'=>pc_cover_primary($input['cover_primary']??'auto')]+pc_cover_extra_settings($input);
 }
 function pc_text(mixed $v,int $limit): string {
     if(!is_string($v))return '';
@@ -83,7 +83,7 @@ function pc_dependencies(): array {
     if(!function_exists('imagecreatetruecolor')||!function_exists('imagettftext')||!function_exists('imagecreatefromjpeg'))$errors[]='Install php8.3-gd with FreeType.';
     if(!class_exists('ZipArchive'))$errors[]='Install php8.3-zip.';
     if(!is_readable(pc_font())||!is_readable(pc_font(false))||!is_readable('/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'))$errors[]='Install fonts-dejavu-core.';
-    if(!pc_cover_renderer()||!function_exists('proc_open'))$errors[]='Install librsvg2-bin and enable PHP proc_open for the eight cover designs.';
+    if(!pc_cover_renderer()||!function_exists('proc_open'))$errors[]='Install librsvg2-bin and enable PHP proc_open for the nine cover designs.';
     if(!function_exists('imagecreatefrompng'))$errors[]='Install PHP GD with PNG support.';
     foreach([config()['public_upload_dir'],'/var/lib/sophiaarthouse/pinterest-ai'] as $dir)if(!is_dir($dir)||!is_writable($dir))$errors[]='Repair Pinterest storage using bin/configure-pinterest-ai.php --repair-storage.';
     return array_values(array_unique($errors));
@@ -211,9 +211,9 @@ function pc_finish(array $job): void {
 function pc_finish_locked(array $job): void {
     if($job['post_id'])return;
     if(count($job['drawings'])!==$job['settings']['count'])throw new DomainException('Generate all drawings first.');
-    $choices=pc_cover_choose(pc_cover_history());
+    $choices=pc_cover_choose(pc_cover_history(),pc_cover_primary($job['settings']['cover_primary']??'auto'));
     $art=pc_cover_art_choices($choices,count($job['drawings']));
-    $extras=pc_cover_extra_choices($job['settings']);
+    $extras=pc_cover_extra_choices($job['settings'],$choices);
     $pins=[];for($i=0;$i<5;$i++){
         $choices[$i]['extras']=$extras[$i];
         $pins[]=pc_cover($job,$i,$choices[$i],$art[$i]);

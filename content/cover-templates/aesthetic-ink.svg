@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1500" viewBox="0 0 1000 1500">
+  <rect width="1000" height="1500" fill="#FFFFFF"/>
+  <rect x="24" y="24" width="952" height="1452" rx="48" fill="none" stroke="#161616" stroke-width="6"/>
+  <rect x="43" y="43" width="914" height="1414" rx="35" fill="none" stroke="#161616" stroke-width="2"/>
+  <g fill="none" stroke="#171717" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M78 164V117Q78 78 117 78H165M835 78H883Q922 78 922 117V164"/>
+    <path d="M126 138l10 25 25 10-25 10-10 25-10-25-25-10 25-10zM874 138l10 25 25 10-25 10-10 25-10-25-25-10 25-10z"/>
+    <path d="M197 195l-35-15M186 235h-43M803 195l35-15M814 235h43"/>
+    <circle cx="127" cy="268" r="6"/><circle cx="873" cy="268" r="6"/>
+  </g>
+  <text x="500" y="305" font-family="DejaVu Sans" font-size="292" font-weight="700" fill="#FFFFFF" stroke="#161616" stroke-width="8" stroke-linejoin="round" letter-spacing="-9" text-anchor="middle">{{COUNT}}</text>
+  <rect x="381" y="327" width="238" height="57" rx="28.5" fill="#161616"/>
+  <text x="500" y="369" font-family="DejaVu Sans" font-size="38" font-weight="700" text-anchor="middle" fill="#FFFFFF" letter-spacing="3">FREE</text>
+  <text x="500" y="461" font-family="DejaVu Sans Condensed, DejaVu Sans" font-size="83" font-weight="700" text-anchor="middle" fill="#161616" letter-spacing="-2">COLORING PAGES</text>
+  <g fill="none" stroke="#161616" stroke-width="3" stroke-linecap="round">
+    <path d="M91 513H190M810 513H909"/>
+    <path d="M109 530H162M838 530H891"/>
+  </g>
+  <text x="500" y="564" font-family="DejaVu Serif" font-style="italic" font-size="112" font-weight="700" text-anchor="middle" fill="#161616">Aesthetic</text>
+  {{SUBJECT}}
+  <g stroke="#161616" stroke-width="2.5" fill="none" stroke-linecap="round">
+    <path d="M99 680H455M545 680H901"/>
+    <path d="M500 668l12 12-12 12-12-12z" fill="#FFFFFF"/>
+  </g>
+  <g transform="translate(202 1016) rotate(-7)">
+    <rect x="-137" y="-218" width="274" height="436" rx="16" fill="#FFFFFF" stroke="#161616" stroke-width="3.5"/>
+    <image x="-126" y="-207" width="252" height="414" xlink:href="{{ART1}}" preserveAspectRatio="xMidYMid meet"/>
+  </g>
+  <g transform="translate(798 1016) rotate(7)">
+    <rect x="-137" y="-218" width="274" height="436" rx="16" fill="#FFFFFF" stroke="#161616" stroke-width="3.5"/>
+    <image x="-126" y="-207" width="252" height="414" xlink:href="{{ART2}}" preserveAspectRatio="xMidYMid meet"/>
+  </g>
+  <g>
+    <rect x="270" y="716" width="460" height="640" rx="18" fill="#FFFFFF" stroke="#161616" stroke-width="4.5"/>
+    <rect x="282" y="728" width="436" height="616" rx="10" fill="none" stroke="#161616" stroke-width="1.7"/>
+    <image x="294" y="740" width="412" height="592" xlink:href="{{ART3}}" preserveAspectRatio="xMidYMid meet"/>
+  </g>
+  <g stroke="#161616" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M132 727l8 20 20 8-20 8-8 20-8-20-20-8 20-8zM868 727l8 20 20 8-20 8-8 20-8-20-20-8 20-8z"/>
+    <path d="M135 1275l8 19 19 8-19 8-8 19-8-19-19-8 19-8zM865 1275l8 19 19 8-19 8-8 19-8-19-19-8 19-8z"/>
+    <circle cx="195" cy="1329" r="5"/><circle cx="805" cy="1329" r="5"/>
+    <path d="M91 1385h818"/>
+  </g>
+  <text x="500" y="1428" font-family="DejaVu Sans" font-size="26" font-weight="700" text-anchor="middle" letter-spacing="2" fill="#161616">SOPHIAARTHOUSE.COM</text>
+</svg>

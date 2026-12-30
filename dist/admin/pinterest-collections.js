@@ -38,7 +38,7 @@
     $('pc-sticker-sample').textContent=stickerText[form.elements.cover_sticker_text.value];
     const names=[enabled.cta?'red button + border':null,enabled.colored?'partially colored preview':null,enabled.sticker?'sticker':null].filter(Boolean);
     if(!names.length)$('pc-extra-summary').textContent='Five classic covers (no optional enhancements).';
-    else if(form.elements.cover_mix.value==='all')$('pc-extra-summary').textContent='All five covers will include: '+names.join(', ')+'.';
+    else if(form.elements.cover_mix.value==='all')$('pc-extra-summary').textContent='All color covers will include: '+names.join(', ')+'. Aesthetic Ink stays black and white.';
     else{
       const counts=[enabled.cta?'2 red button + border':null,enabled.colored?'1 partially colored':null,enabled.sticker?'1 sticker':null].filter(Boolean);
       const classics=5-(enabled.cta?2:0)-(enabled.colored?1:0)-(enabled.sticker?1:0);
@@ -86,7 +86,7 @@
         input.name='pinTitle'+i;input.value=p.title;input.required=true;input.maxLength=100;label.append(input);
         const desc=element('label','Description','sa-field'),area=element('textarea');area.name='pinDescription'+i;area.value=p.description;area.required=true;area.maxLength=350;area.rows=4;desc.append(area);
         card.append(image(p.image,p.alt));
-        if(p.template_name)card.append(element('small',(i===0?'Main cover · ':'')+p.template_name+' · '+(p.palette_id||''),'pc-cover-design'));
+        if(p.template_name)card.append(element('small',(i===0?'Main cover · ':'')+p.template_name+(p.palette_id==='monochrome'?'':' · '+(p.palette_id||'')),'pc-cover-design'));
         if(p.cover_extras){
           const x=p.cover_extras,labels=[];
           if(x.cta)labels.push(x.cta_text+' + red border');
