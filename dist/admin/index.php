@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require dirname(__DIR__,2).'/app/blog.php';
+require_once dirname(__DIR__,2).'/app/drawing-library.php';
 try {
     $u=require_admin();
     $tab=is_string($_GET['tab']??null)?$_GET['tab']:'dashboard';
@@ -47,6 +48,7 @@ try {
                 $args=[$category,$lang,$key,$slug,$title,$excerpt,$content,$cover,$alt,$seoTitle,$seoDesc,$status,$published];
                 if($id)q('UPDATE blog_posts SET category_id=?,locale=?,translation_key=?,slug=?,title=?,excerpt=?,content=?,cover_image=?,cover_alt=?,seo_title=?,seo_description=?,status=?,published_at=? WHERE id=?',[...$args,$id]);
                 else {q('INSERT INTO blog_posts(category_id,locale,translation_key,slug,title,excerpt,content,cover_image,cover_alt,seo_title,seo_description,status,published_at,author_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[...$args,$u['id']]);$id=(int)db()->lastInsertId();}
+                if(drawing_library_ready()) drawing_library_register_missing($content);
                 q("INSERT INTO audit_log(actor_id,action,resource_type,resource_id) VALUES (?,'save','blog_post',?)",[$u['id'],$id]);
                 flash('Post saved.');redirect('/admin/?tab=edit&id='.$id);
             }
@@ -66,7 +68,7 @@ try {
     page_start('Administration');
     echo '<div class="sa-actions" style="justify-content:space-between"><h1>Administration</h1><a class="sa-button" href="/admin/?tab=edit">+ New post</a></div><nav class="sa-nav">';
     foreach(['dashboard'=>'Overview','posts'=>'Blog posts','users'=>'Users','newsletter'=>'Newsletter'] as $k=>$label)echo '<a class="'.(($tab===$k||$tab==='edit'&&$k==='posts')?'active':'').'" href="/admin/?tab='.$k.'">'.e($label).'</a>';
-    echo '<a href="/admin/pinterest.php">Pinterest</a></nav>';message($notice);message($error,'error');
+    echo '<a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/pinterest.php">Pinterest</a></nav>';message($notice);message($error,'error');
     if($tab==='dashboard'){
         $stats=['Published posts'=>"SELECT COUNT(*) FROM blog_posts WHERE status='published' AND published_at<=UTC_TIMESTAMP()", 'Draft posts'=>"SELECT COUNT(*) FROM blog_posts WHERE status='draft'",'Registered users'=>'SELECT COUNT(*) FROM users','Confirmed subscribers'=>"SELECT COUNT(*) FROM newsletter_subscribers WHERE status='subscribed'"];
         echo '<div class="sa-grid">';foreach($stats as $label=>$sql)echo '<div class="sa-stat">'.e($label).'<strong>'.e(q($sql)->fetchColumn()).'</strong></div>';echo '</div><div class="sa-card"><h2>Quick actions</h2><div class="sa-actions"><a class="sa-button" href="/admin/?tab=edit">Write a post</a><a class="sa-button secondary" href="/journal/" target="_blank" rel="noopener">View Journal</a><a class="sa-button secondary" href="/sitemap-blog.php" target="_blank" rel="noopener">Blog sitemap</a><a class="sa-button secondary" href="/admin/pinterest.php">Pinterest planner</a></div><p>Publish articles and manage the audience. Payments and digital delivery are not enabled yet.</p></div>';
@@ -86,7 +88,7 @@ try {
         echo '<h2>'.($id?'Edit post':'Write a new post').'</h2><form method="post" enctype="multipart/form-data" action="/admin/?tab=edit'.($id?'&amp;id='.$id:'').'">'.csrf_field().'<input type="hidden" name="action" value="save_post"><input type="hidden" name="id" value="'.e($id).'"><div class="sa-editor"><section class="sa-card">';
         text_field('title','Article title',$p['title']??'','text',true,'maxlength="240"');
         text_field('slug','URL slug (optional; generated from title)',$p['slug']??'','text',false,'maxlength="180"');
-        echo '<label class="sa-field">Summary<textarea name="excerpt" maxlength="500">'.e($p['excerpt']??'').'</textarea></label><label class="sa-field">Article content<textarea name="content" required>'.e($p['content']??'').'</textarea></label><p class="sa-help">Format using ## Heading, ### Subheading, **bold**, bullet lines starting with -, [link text](/collections/example/) for internal links, and blank lines between paragraphs. Add an image on its own line using ![Descriptive alt text](/assets/example.png), or append {download} to show a free download button. HTML is displayed as text.</p>';
+        echo '<label class="sa-field">Summary<textarea name="excerpt" maxlength="500">'.e($p['excerpt']??'').'</textarea></label><div class="sa-actions"><a class="sa-button secondary" href="/admin/drawing-library.php" target="_blank" rel="noopener">Browse reusable drawings</a></div><label class="sa-field">Article content<textarea name="content" required>'.e($p['content']??'').'</textarea></label><p class="sa-help">Format using ## Heading, ### Subheading, **bold**, bullet lines starting with -, [link text](/collections/example/) for internal links, and blank lines between paragraphs. Add an image on its own line using ![Descriptive alt text](/assets/example.png), or append {download} to show a free download button. HTML is displayed as text.</p>';
         text_field('seo_title','SEO title',$p['seo_title']??'','text',false,'maxlength="240"');
         echo '<label class="sa-field">SEO description<textarea name="seo_description" maxlength="320">'.e($p['seo_description']??'').'</textarea></label></section><aside class="sa-card"><h2>Publishing</h2><label class="sa-field">Status<select name="status">';
         foreach(['draft','published','archived'] as $s)echo '<option value="'.$s.'" '.(($p['status']??'draft')===$s?'selected':'').'>'.ucfirst($s).'</option>';echo '</select></label><label class="sa-field">Language<select name="locale">';
@@ -113,3 +115,4 @@ try {
     }
     page_end();
 }catch(Throwable $ex){service_error($ex);}
+

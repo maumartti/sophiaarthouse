@@ -104,6 +104,20 @@ CREATE TABLE IF NOT EXISTS blog_posts (
  FOREIGN KEY(category_id) REFERENCES blog_categories(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS drawing_library (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  path VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+  title VARCHAR(240) NOT NULL,
+  alt VARCHAR(250) NOT NULL,
+  category VARCHAR(100) NOT NULL,
+  subcategory VARCHAR(100) NOT NULL,
+  style VARCHAR(120) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY ix_drawing_subject(category,subcategory),
+  KEY ix_drawing_style(style)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS product_categories (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  slug VARCHAR(160) NOT NULL UNIQUE,
@@ -377,3 +391,4 @@ CREATE TABLE IF NOT EXISTS pinterest_product_previews (
     KEY ix_pinterest_preview_visible (visible, published_at),
     CONSTRAINT fk_pinterest_preview_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
