@@ -19,7 +19,10 @@ check_pinmeta(str_contains($a['description'],'#HowToDrawAPenguin'),'topic hashta
 check_pinmeta(str_contains($a['description'],'Visit the full drawing guide'),'tutorial CTA');
 $c=pinmeta_format($post,['paragraph'=>str_repeat('Draw the shapes with soft pencil strokes. ',100)]);
 check_pinmeta(mb_strlen($c['description'],'UTF-8')<=500&&mb_strlen($c['title'],'UTF-8')<=100,'Pinterest field limits');
-check_pinmeta(str_contains($c['description'],'#DrawingTutorial'),'hashtags retained after truncation');
+$expectedTags=pinmeta_tags($post,'');
+check_pinmeta(count($expectedTags)===4,'four relevant hashtags selected');
+check_pinmeta(str_ends_with($c['description'],implode(' ',$expectedTags)),'all selected hashtags retained after truncation');
+check_pinmeta(str_contains($c['description'],'Visit the full drawing guide'),'CTA retained after truncation');
 $d=pinmeta_format($post,[],['title'=>'Penguin pencil tutorial','description'=>'Visit the full tutorial for shading tips. #PenguinDrawing']);
 check_pinmeta(str_contains($d['description'],'#PenguinDrawing')&&!str_contains($d['description'],'Visit the full drawing guide'),'preserve existing tags and CTA');
 $dest=pinmeta_destination('https://sophiaarthouse.com/journal/how-to-draw-a-penguin/',$post['slug'],'image-1');
