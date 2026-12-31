@@ -80,7 +80,7 @@ function ptv_title(string $headline,string $ink,bool $italic,int $top=102,int $h
     return $out;
 }
 function ptv_paper(string $paper,string $ink,string $accent,string $design): string {
-    $svg='<rect width="1000" height="1500" fill="'.$paper.'"/>';
+    $svg=ptv_preview_paper($paper);
     $svg.='<rect x="18" y="18" width="964" height="1464" rx="23" fill="none" stroke="'.$accent.'" stroke-width="2" opacity=".63"/>';
     $svg.='<path d="M34 70 Q25 34 70 34 H930 Q975 34 966 70 V1430 Q975 1466 930 1466 H70 Q25 1466 34 1430Z" fill="none" stroke="'.$ink.'" opacity=".11" stroke-width="10"/>';
     // Keep it very subtle: printed paper texture, not visual noise over the drawing.
@@ -103,7 +103,7 @@ function ptv_rule(int $y,string $accent): string {
 }
 function ptv_grid(array $art,array $indices,int $x,int $y,int $w,int $h,string $accent,bool $tape=true): string {
     $cols=2;$rows=(int)ceil(count($indices)/$cols);$pad=15;$cw=($w-2*$pad)/$cols;$ch=($h-2*$pad)/$rows;
-    $svg='<rect x="'.($x+8).'" y="'.($y+10).'" width="'.$w.'" height="'.$h.'" rx="5" fill="#4c3825" opacity=".12"/><rect x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" rx="5" fill="#fff8e8" stroke="'.$accent.'" stroke-opacity=".5" stroke-width="2"/>';
+    $svg='<rect x="'.($x+8).'" y="'.($y+10).'" width="'.$w.'" height="'.$h.'" rx="5" fill="#4c3825" opacity=".12"/><rect x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" rx="5" fill="#fff8e8" stroke="'.$accent.'" stroke-opacity=".5" stroke-width="2"/>'.ptv_sheet_paper($x,$y,$w,$h,$accent);
     if($tape)$svg.='<path d="M'.($x+$w*.32).' '.($y-10).' l'.($w*.38).' -13 3 34 -'.($w*.38).' 13Z" fill="'.$accent.'" opacity=".55"/>';
     foreach($indices as $i=>$idx){
         $left=(int)round($x+$pad+($i%$cols)*$cw);$top=(int)round($y+$pad+intdiv($i,$cols)*$ch);
@@ -134,7 +134,7 @@ function ptv_cover_svg(array $job,string $design,string $paper,string $ink,strin
     $svg.='<text x="500" y="83" font-family="DejaVu Serif" font-size="25" font-style="italic" text-anchor="middle" fill="'.$ink.'">Sophia Art House</text>';
     if($design==='anatomy-collage'){
         // Irregular torn-paper title strip; the content, not the template, supplies the typography.
-        $svg.='<path d="M48 112 L94 99 148 109 205 101 263 109 338 99 401 111 469 99 530 109 600 101 675 111 742 99 802 106 865 99 953 113 L945 345 895 359 831 346 769 357 700 346 636 359 572 348 510 359 446 349 381 358 317 348 255 356 193 347 128 358 51 347Z" fill="#fff8e8" stroke="'.$accent.'" stroke-opacity=".38" stroke-width="3"/>';
+        $svg.='<path d="M48 112 L94 99 148 109 205 101 263 109 338 99 401 111 469 99 530 109 600 101 675 111 742 99 802 106 865 99 953 113 L945 345 895 359 831 346 769 357 700 346 636 359 572 348 510 359 446 349 381 358 317 348 255 356 193 347 128 358 51 347Z" fill="#fff8e8" fill-opacity=".48" stroke="'.$accent.'" stroke-opacity=".38" stroke-width="3"/>';
         $svg.=ptv_title($job['plan']['headline'],$ink,true,110,239);
         $svg.=ptv_grid($art,$samples,55,405,460,585,$accent);
         $svg.=ptv_sprig(866,388,26,$accent,1.35);
@@ -168,11 +168,26 @@ function ptv_cover_svg(array $job,string $design,string $paper,string $ink,strin
 
 // The preview template shows a fixed two-by-two selection of real tutorial
 // stages while advertising the actual count, never a hard-coded number.
-function ptv_preview_paper(string $paper): string {
-    $path=dirname(__DIR__).'/content/cover-templates/vintage-paper.jpg';
+function ptv_paper_texture_uri(): string {
+    static $uri=null;
+    if($uri!==null)return $uri;
+    $path=dirname(__DIR__).'/dist/assets/tutorial-vintage-paper.jpg';
     $bytes=@file_get_contents($path);
     if(!is_string($bytes)||$bytes==='')throw new DomainException('The vintage paper texture is missing. Update the project files.');
-    return '<rect width="1000" height="1500" fill="'.$paper.'"/><image x="0" y="0" width="1000" height="1500" preserveAspectRatio="none" opacity=".88" xlink:href="data:image/jpeg;base64,'.base64_encode($bytes).'"/>';
+    return $uri='data:image/jpeg;base64,'.base64_encode($bytes);
+}
+function ptv_paper_texture(int $x,int $y,int $w,int $h,float $opacity=.88): string {
+    // One embedded image definition per SVG keeps repeated paper panels lightweight.
+    return '<use xlink:href="#pt-paper-texture" transform="translate('.$x.' '.$y.') scale('.($w/1000).' '.($h/1500).')" opacity="'.$opacity.'"/>';
+}
+function ptv_preview_paper(string $paper): string {
+    return '<defs><image id="pt-paper-texture" width="1000" height="1500" preserveAspectRatio="none" xlink:href="'.ptv_paper_texture_uri().'"/></defs>'
+        .'<rect width="1000" height="1500" fill="'.$paper.'"/>'.ptv_paper_texture(0,0,1000,1500);
+}
+function ptv_sheet_paper(int $x,int $y,int $w,int $h,string $accent='#b6a185'): string {
+    return '<rect x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" fill="#fff0d6"/>'
+        .ptv_paper_texture($x,$y,$w,$h,.76)
+        .'<rect x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" fill="none" stroke="'.$accent.'" stroke-opacity=".7" stroke-width="2"/>';
 }
 function ptv_preview_torn_path(): string {
     $outline='M35 846';

@@ -15,6 +15,8 @@
     const c=form.elements.cta.checked,b=form.elements.border.checked;
     const el=document.querySelector('.pt-cta-preview');
     el.classList.toggle('no-cta',!c);el.classList.toggle('has-border',b);
+    const layouts=document.querySelector('.pt-layout-examples');
+    layouts.classList.toggle('no-cta',!c);layouts.classList.toggle('has-border',b);
     el.firstElementChild.textContent={tutorial:'View full tutorial →',learn:'Learn to draw →',guide:'See the full guide →'}[form.elements.cta_text.value];
     form.elements.cta_text.disabled=!c;
   }

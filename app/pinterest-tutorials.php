@@ -14,6 +14,7 @@ function pt_errors(): array {
     if(!pinterest_ai_settings())$errors[]='Configure the existing OpenAI API credentials.';
     if(!function_exists('curl_init')||!function_exists('imagecreatetruecolor')||!function_exists('imagettfbbox'))$errors[]='PHP cURL, GD and FreeType are required.';
     if(!pc_cover_renderer()||!function_exists('proc_open'))$errors[]='Install librsvg2-bin and enable proc_open.';
+    if(!is_readable(dirname(__DIR__).'/dist/assets/tutorial-vintage-paper.jpg'))$errors[]='Update the vintage cover paper texture asset.';
     if(!is_readable('/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf')||!is_readable(pc_font()))$errors[]='Install fonts-dejavu-core.';
     foreach([config()['public_upload_dir'],'/var/lib/sophiaarthouse/pinterest-ai'] as $dir)if(!is_dir($dir)||!is_writable($dir))$errors[]='Repair Pinterest image storage.';
     return array_values(array_unique($errors));
@@ -190,30 +191,26 @@ function pt_title_svg(string $headline,string $color): string {
     $svg='';foreach($lines as $i=>$line)$svg.='<text x="500" y="'.(int)($start+$i*$lineHeight).'" text-anchor="middle" font-family="DejaVu Serif" font-weight="700" font-size="'.$size.'" fill="'.$color.'">'.pc_cover_xml($line).'</text>';
     return $svg;
 }
-function pt_art_uri(string $path): string {
-    $bytes=file_get_contents(pc_local_path($path));
-    if(!is_string($bytes)||strlen($bytes)>5*1024*1024)throw new DomainException('A drawing is missing or too large.');
-    return 'data:image/jpeg;base64,'.base64_encode($bytes);
-}
-function pt_card(string $uri,int $x,int $y,int $w,int $h,int $angle=0): string {
+function pt_card(array $art,int $x,int $y,int $w,int $h,int $angle=0): string {
     $cx=$x+$w/2;$cy=$y+$h/2;$pad=12;
-    return '<g transform="rotate('.$angle.' '.$cx.' '.$cy.')"><rect x="'.($x+7).'" y="'.($y+10).'" width="'.$w.'" height="'.$h.'" rx="6" fill="#504333" opacity=".14"/>'
-        .'<rect x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" rx="4" fill="#fffdfa" stroke="#d9cdbc" stroke-width="2"/>'
-        .'<image x="'.($x+$pad).'" y="'.($y+$pad).'" width="'.($w-2*$pad).'" height="'.($h-2*$pad).'" preserveAspectRatio="xMidYMid meet" xlink:href="'.$uri.'"/></g>';
+    return '<g transform="rotate('.$angle.' '.$cx.' '.$cy.')"><rect x="'.($x+7).'" y="'.($y+10).'" width="'.$w.'" height="'.$h.'" fill="#504333" opacity=".14"/>'
+        .ptv_sheet_paper($x,$y,$w,$h)
+        .ptv_image($art,$x+$pad,$y+$pad,$w-2*$pad,$h-2*$pad).'</g>';
 }
 function pt_arrow(int $x,int $y,int $toX,int $toY,string $color): string {
     $a=atan2($toY-$y,$toX-$x);$len=16;$b1=[$toX-$len*cos($a-.55),$toY-$len*sin($a-.55)];$b2=[$toX-$len*cos($a+.55),$toY-$len*sin($a+.55)];
     return '<path d="M'.$x.' '.$y.' L'.$toX.' '.$toY.' M'.round($b1[0],1).' '.round($b1[1],1).' L'.$toX.' '.$toY.' L'.round($b2[0],1).' '.round($b2[1],1).'" stroke="'.$color.'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>';
 }
-function pt_cover_svg(array $job,string $design,string $paper,string $ink,string $accent): string {
+function pt_cover_svg(array $job,string $design,string $paper,string $ink,string $accent,?callable $loader=null): string {
     $s=$job['settings'];$steps=$job['artwork']['steps'];$n=count($steps);
     if(!isset(pt_designs()[$design])||$n<4)throw new DomainException('Invalid tutorial cover design.');
     if(in_array($design,['vintage-animal','anatomy-vertical','anatomy-horizontal','anatomy-collage','vintage-preview'],true))
-        return ptv_cover_svg($job,$design,$paper,$ink,$accent);
-    $uri=[];foreach(array_unique([0,1,(int)floor(($n-1)/2),$n-1]) as $i)$uri[$i]=pt_art_uri($steps[$i]['path']);
+        return ptv_cover_svg($job,$design,$paper,$ink,$accent,$loader);
+    $loader=$loader??'ptv_ink_uri';
+    $uri=[];foreach(array_unique([0,1,(int)floor(($n-1)/2),$n-1]) as $i)$uri[$i]=$loader($steps[$i]['path'],$ink);
     $mid=(int)floor(($n-1)/2);$last=$n-1;
     $svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1500" viewBox="0 0 1000 1500">'
-        .'<rect width="1000" height="1500" fill="'.$paper.'"/><rect x="22" y="22" width="956" height="1456" rx="22" fill="none" stroke="'.$accent.'" stroke-opacity=".33" stroke-width="3"/>'
+        .ptv_paper($paper,$ink,$accent,$design)
         .'<path d="M70 248 Q500 257 930 248" stroke="'.$accent.'" stroke-opacity=".45" stroke-width="3" fill="none"/>';
     // A subtle, deterministic paper grain drawn from dots; does not consume an image generation.
     $grain='';for($i=0;$i<170;$i++){
@@ -241,9 +238,9 @@ function pt_cover_svg(array $job,string $design,string $paper,string $ink,string
     }
     if($s['cta']){
         $label=match($s['cta_text']){'learn'=>'Learn to draw','guide'=>'See the full guide',default=>'View full tutorial'};
-        $svg.='<rect x="164" y="1303" width="672" height="103" rx="51" fill="#e60023"/>'
+        $svg.='<rect x="93" y="1303" width="814" height="103" rx="51" fill="#e60023"/>'
             .'<text x="477" y="1369" font-family="DejaVu Sans" font-weight="700" font-size="43" text-anchor="middle" fill="#fff">'.pc_cover_xml($label).'</text>'
-            .pt_arrow(704,1354,778,1354,'#ffffff');
+            .pt_arrow(770,1354,839,1354,'#ffffff');
     }else{
         $svg.='<path d="M310 1349 Q500 1367 690 1349" stroke="'.$accent.'" fill="none" stroke-width="3"/>';
     }

@@ -33,9 +33,10 @@ imagedestroy($png);
 $job=['settings'=>['cta'=>true,'cta_text'=>'tutorial','border'=>true],
     'plan'=>['headline'=>'How to Draw a Head'],
     'artwork'=>['steps'=>array_fill(0,6,['path'=>'fixture'])]];
-foreach(['vintage-animal','anatomy-vertical','anatomy-horizontal','anatomy-collage'] as $design){
-    $svg=ptv_cover_svg($job,$design,'#f4e8d4','#33281b','#a58a62',static fn($path,$color)=>$ink);
-    ptv_check(str_contains($svg,'View Full Tutorial')&&str_contains($svg,'SOPHIAARTHOUSE.COM'),'CTA and branding '.$design);
+foreach(array_diff(array_keys(pt_designs()),['vintage-preview']) as $design){
+    $svg=pt_cover_svg($job,$design,'#f4e8d4','#33281b','#a58a62',static fn($path,$color)=>$ink);
+    ptv_check(stripos($svg,'View Full Tutorial')!==false&&str_contains($svg,'SOPHIAARTHOUSE.COM'),'CTA and branding '.$design);
+    ptv_check(substr_count($svg,'data:image/jpeg;base64,')===1&&str_contains($svg,'#pt-paper-texture'),'single shared paper texture '.$design);
     $render=pc_cover_rasterize($svg);
     try{ptv_check(imagesx($render)===1000&&imagesy($render)===1500,'render size '.$design);}
     finally{imagedestroy($render);}

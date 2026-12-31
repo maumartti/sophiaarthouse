@@ -47,7 +47,7 @@ try {
     page_start('Pinterest 2 · Drawing tutorials');
 ?>
 <link rel="stylesheet" href="/admin/pinterest-collections.css?v=6">
-<link rel="stylesheet" href="/admin/pinterest2.css?v=3">
+<link rel="stylesheet" href="/admin/pinterest2.css?v=4">
 <nav class="sa-nav">
   <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a href="/admin/pinterest.php">Pinterest</a><a class="active" aria-current="page" href="/admin/pinterest2.php">Pinterest 2</a>
 </nav>
@@ -69,9 +69,11 @@ try {
     <fieldset class="pc-cover-options">
       <legend>Cover design</legend>
       <p class="pc-muted">Choose from eight paper-style layouts. Three covers are composed per tutorial from the same illustrations, without another image API request.</p>
-      <label class="sa-field">Preferred main cover<select name="primary"><option value="auto">Automatic · match the subject</option><?php foreach(pt_designs() as $id=>$label): ?><option value="<?=e($id)?>"><?=e($label)?></option><?php endforeach; ?></select></label>
-      <div class="pt-layout-examples" aria-label="Cover layout previews">
-        <?php foreach(pt_designs() as $id=>$label): ?><div><span class="pt-wire <?=e($id)?>" aria-hidden="true"><i></i><b></b><b></b><b></b><em></em></span><small><?=e($label)?></small></div><?php endforeach; ?>
+      <div role="radiogroup" aria-label="Preferred main cover">
+        <label class="pt-auto-choice"><input type="radio" name="primary" value="auto" checked><span><strong>Automatic · match the subject</strong><small>Or select a design below as the first cover.</small></span></label>
+        <div class="pt-layout-examples">
+          <?php foreach(pt_designs() as $id=>$label): ?><label class="pt-template-choice"><input type="radio" name="primary" value="<?=e($id)?>"><span class="pt-wire <?=e($id)?>" aria-hidden="true"><i></i><b></b><b></b><b></b><em></em></span><small><?=e($label)?></small></label><?php endforeach; ?>
+        </div>
       </div>
       <label class="pc-extra-check"><input type="checkbox" name="cta" value="1" checked><span><strong>Red tutorial button</strong><small>Drawn on the image; white text and right arrow.</small></span></label>
       <label class="sa-field">Button text<select name="cta_text"><option value="tutorial">View full tutorial</option><option value="learn">Learn to draw</option><option value="guide">See the full guide</option></select></label>
@@ -128,6 +130,6 @@ try {
   </section>
 </div>
 </div>
-<script src="/admin/pinterest2.js?v=3" defer></script>
+<script src="/admin/pinterest2.js?v=4" defer></script>
 <?php page_end();
 }catch(Throwable $ex){log_failure($ex);http_response_code(500);page_start('Drawing tutorial studio');echo '<h1>Unable to open drawing tutorials</h1><p>Check the application log and server setup.</p>';page_end();}
