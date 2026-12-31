@@ -5,6 +5,24 @@ function ptv_check(bool $ok,string $label): void {
     if(!$ok)throw new RuntimeException('Failed: '.$label);
 }
 ptv_check(count(pt_designs())===8,'eight templates');
+$paperAsset=imagecreatefromjpeg(dirname(__DIR__).'/dist/assets/tutorial-vintage-paper.jpg');
+ptv_check($paperAsset!==false,'shared paper asset opens');
+$sum=[0,0,0];$samples=0;
+for($y=150;$y<1350;$y+=100)for($x=100;$x<900;$x+=100){
+    $pixel=imagecolorat($paperAsset,$x,$y);$sum[0]+=($pixel>>16)&255;$sum[1]+=($pixel>>8)&255;$sum[2]+=$pixel&255;$samples++;
+}
+imagedestroy($paperAsset);
+ptv_check(($sum[0]-$sum[2])/$samples<20&&$sum[2]/$samples>215,'light neutral ivory, not yellow');
+$warm=imagecreatetruecolor(100,100);
+imagefill($warm,0,0,imagecolorallocate($warm,251,225,169));
+imagefilledellipse($warm,50,50,30,30,imagecolorallocate($warm,50,40,30));
+ptv_neutralize_sheet($warm);
+$corner=imagecolorat($warm,0,0);$darkPixel=imagecolorat($warm,50,50);
+ptv_check((($corner>>16)&255)===239&&($corner&255)===227,'warm source paper normalized');
+ptv_check((($darkPixel>>16)&255)<80,'graphite shading preserved');
+imagedestroy($warm);
+
+
 $animal=['category'=>'Animals','headline'=>'How to Draw a Penguin','title'=>'How to Draw a Penguin'];
 $head=['category'=>'People & Activities','headline'=>'How to Draw a Head','title'=>'How to Draw a Head'];
 $full=['category'=>'People & Activities','headline'=>'How to Draw a Full Body','title'=>'Full body drawing'];
@@ -34,7 +52,7 @@ $job=['settings'=>['cta'=>true,'cta_text'=>'tutorial','border'=>true],
     'plan'=>['headline'=>'How to Draw a Head'],
     'artwork'=>['steps'=>array_fill(0,6,['path'=>'fixture'])]];
 foreach(array_diff(array_keys(pt_designs()),['vintage-preview']) as $design){
-    $svg=pt_cover_svg($job,$design,'#f4e8d4','#33281b','#a58a62',static fn($path,$color)=>$ink);
+    $svg=pt_cover_svg($job,$design,'#efeae2','#34312d','#a49989',static fn($path,$color)=>$ink);
     ptv_check(stripos($svg,'View Full Tutorial')!==false&&str_contains($svg,'SOPHIAARTHOUSE.COM'),'CTA and branding '.$design);
     ptv_check(substr_count($svg,'data:image/jpeg;base64,')===1&&str_contains($svg,'#pt-paper-texture'),'single shared paper texture '.$design);
     $render=pc_cover_rasterize($svg);
@@ -46,13 +64,13 @@ foreach(array_diff(array_keys(pt_designs()),['vintage-preview']) as $design){
 $job['plan']['headline']='How to Draw an Otter';
 $job['artwork']['steps']=array_map(static fn($i)=>['path'=>'fixture-'.$i],range(0,9));
 $loaded=[];
-$svg=ptv_cover_svg($job,'vintage-preview','#f4e8d4','#33281b','#a58a62',static function($path,$color)use($ink,&$loaded){$loaded[]=$path;return $ink;});
+$svg=ptv_cover_svg($job,'vintage-preview','#efeae2','#34312d','#a49989',static function($path,$color)use($ink,&$loaded){$loaded[]=$path;return $ink;});
 ptv_check($loaded===['fixture-0','fixture-3','fixture-6','fixture-9'],'exactly four real sampled stages');
 ptv_check(str_contains($svg,'10 Easy Steps')&&str_contains($svg,'View Full Tutorial'),'actual count and enabled CTA');
 $render=pc_cover_rasterize($svg);
 try{ptv_check(imagesx($render)===1000&&imagesy($render)===1500,'render preview size');}finally{imagedestroy($render);}
 $job['settings']['cta']=false;$job['settings']['border']=false;
-$svg=ptv_cover_svg($job,'vintage-preview','#f4e8d4','#33281b','#a58a62',static fn($path,$color)=>$ink);
+$svg=ptv_cover_svg($job,'vintage-preview','#efeae2','#34312d','#a49989',static fn($path,$color)=>$ink);
 ptv_check(!str_contains($svg,'View Full Tutorial')&&!str_contains($svg,'#e60023')&&str_contains($svg,'10 Easy Steps'),'optional CTA removed');
 echo "OK: vintage-preview (with and without CTA)\n";
 echo "Pinterest 2 cover tests passed.\n";

@@ -47,7 +47,7 @@ try {
     page_start('Pinterest 2 · Drawing tutorials');
 ?>
 <link rel="stylesheet" href="/admin/pinterest-collections.css?v=6">
-<link rel="stylesheet" href="/admin/pinterest2.css?v=4">
+<link rel="stylesheet" href="/admin/pinterest2.css?v=5">
 <nav class="sa-nav">
   <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a href="/admin/pinterest.php">Pinterest</a><a class="active" aria-current="page" href="/admin/pinterest2.php">Pinterest 2</a>
 </nav>

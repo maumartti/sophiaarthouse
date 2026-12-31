@@ -9,10 +9,10 @@
 .pt-cover-choice small{font-weight:600;font-size:.8rem}
 .pt-layout-examples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
 .pt-layout-examples>div{text-align:center;font-size:11px;line-height:1.25}
-.pt-wire{display:block;position:relative;aspect-ratio:2/3;background:#eee3d0;border:1px solid #c7b7a3;border-radius:4px;overflow:hidden;margin-bottom:4px}
+.pt-wire{display:block;position:relative;aspect-ratio:2/3;background:#efeae2;border:1px solid #b9b2a9;border-radius:4px;overflow:hidden;margin-bottom:4px}
 .pt-wire i,.pt-wire b,.pt-wire em{position:absolute;display:block}
-.pt-wire i{left:14%;top:8%;width:72%;height:10%;background:#6e6150;border-radius:2px}
-.pt-wire b{background:#fffdf8;border:1px solid #c5b8a5;box-shadow:1px 2px 1px #55433326}
+.pt-wire i{left:14%;top:8%;width:72%;height:10%;background:#605b55;border-radius:2px}
+.pt-wire b{background:#f6f2ec;border:1px solid #b9b2a9;box-shadow:1px 2px 1px #55433326}
 .pt-wire em{background:#e60023;left:19%;bottom:7%;width:62%;height:7%;border-radius:10px}
 .pt-wire.domino b:nth-of-type(1){left:8%;top:24%;width:27%;height:27%;transform:rotate(-10deg)}
 .pt-wire.domino b:nth-of-type(2){left:16%;top:43%;width:30%;height:27%;transform:rotate(-7deg)}
@@ -23,39 +23,39 @@
 .pt-wire.contrast b:nth-of-type(1){left:8%;top:31%;width:29%;height:35%;transform:rotate(-5deg)}
 .pt-wire.contrast b:nth-of-type(2){right:7%;top:24%;width:50%;height:54%;transform:rotate(3deg)}
 .pt-wire.contrast b:nth-of-type(3){display:none}
-.pt-cta-preview{display:flex;justify-content:center;align-items:center;background:#f4e9db;padding:13px;border-radius:6px;margin-top:10px}
+.pt-cta-preview{display:flex;justify-content:center;align-items:center;background:#efeae2;padding:13px;border-radius:6px;margin-top:10px}
 .pt-cta-preview span{background:#e60023;color:#fff;border-radius:30px;padding:10px 18px;font-family:Arial,sans-serif;font-weight:600;text-align:center}
 .pt-cta-preview.no-cta span{visibility:hidden}.pt-cta-preview.has-border{outline:3px solid #e60023;outline-offset:-3px}
 #pt-pin-fields{display:grid;gap:12px}.pt-pin-field{border:1px solid #ddd9cf;border-radius:6px;padding:12px}
 .pt-layout-examples{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}
-.pt-wire.vintage-animal b:nth-of-type(1){left:6%;top:32%;width:44%;height:46%;background:repeating-linear-gradient(0deg,transparent 0 31%,#c5b8a5 32% 33%),linear-gradient(90deg,transparent 49%,#c5b8a5 50% 51%,transparent 52%),#fffaf0}
-.pt-wire.vintage-animal b:nth-of-type(2){right:5%;top:31%;width:44%;height:48%;border:0;border-radius:48% 48% 37% 37%;background:#7c6c5880;box-shadow:none}
+.pt-wire.vintage-animal b:nth-of-type(1){left:6%;top:32%;width:44%;height:46%;background:repeating-linear-gradient(0deg,transparent 0 31%,#b9b2a9 32% 33%),linear-gradient(90deg,transparent 49%,#b9b2a9 50% 51%,transparent 52%),#f4f0e9}
+.pt-wire.vintage-animal b:nth-of-type(2){right:5%;top:31%;width:44%;height:48%;border:0;border-radius:48% 48% 37% 37%;background:#716b6380;box-shadow:none}
 .pt-wire.vintage-animal b:nth-of-type(3){display:none}
-.pt-wire.anatomy-vertical b:nth-of-type(1){left:7%;top:29%;width:26%;height:22%;border-radius:46% 46% 39% 39%;background:#c6b8a6;box-shadow:none}
-.pt-wire.anatomy-vertical b:nth-of-type(2){left:7%;top:54%;width:26%;height:23%;border-radius:46% 46% 39% 39%;background:#c6b8a6;box-shadow:none}
-.pt-wire.anatomy-vertical b:nth-of-type(3){right:7%;top:26%;width:54%;height:52%;border-radius:47% 47% 20% 20%;background:#81705b80;box-shadow:none;border:0}
-.pt-wire.anatomy-horizontal b:nth-of-type(1){left:8%;top:27%;width:84%;height:38%;background:#81705b80;box-shadow:none;border-radius:20% 35% 30% 25%;border:0}
-.pt-wire.anatomy-horizontal b:nth-of-type(2){left:8%;top:70%;width:38%;height:12%;background:#fffaf0;box-shadow:none}
-.pt-wire.anatomy-horizontal b:nth-of-type(3){right:8%;top:70%;width:38%;height:12%;background:#fffaf0;box-shadow:none}
-.pt-wire.anatomy-collage b:nth-of-type(1){left:8%;top:29%;width:44%;height:37%;transform:rotate(-5deg);background:linear-gradient(90deg,transparent 49%,#cfbfa8 50% 51%,transparent 52%),linear-gradient(0deg,transparent 49%,#cfbfa8 50% 51%,transparent 52%),#fffaf0}
-.pt-wire.anatomy-collage b:nth-of-type(2){right:4%;top:50%;width:53%;height:34%;background:#81705b80;box-shadow:none;border:0;border-radius:45% 50% 15% 20%;transform:rotate(-12deg)}
+.pt-wire.anatomy-vertical b:nth-of-type(1){left:7%;top:29%;width:26%;height:22%;border-radius:46% 46% 39% 39%;background:#c2bcb4;box-shadow:none}
+.pt-wire.anatomy-vertical b:nth-of-type(2){left:7%;top:54%;width:26%;height:23%;border-radius:46% 46% 39% 39%;background:#c2bcb4;box-shadow:none}
+.pt-wire.anatomy-vertical b:nth-of-type(3){right:7%;top:26%;width:54%;height:52%;border-radius:47% 47% 20% 20%;background:#77716b80;box-shadow:none;border:0}
+.pt-wire.anatomy-horizontal b:nth-of-type(1){left:8%;top:27%;width:84%;height:38%;background:#77716b80;box-shadow:none;border-radius:20% 35% 30% 25%;border:0}
+.pt-wire.anatomy-horizontal b:nth-of-type(2){left:8%;top:70%;width:38%;height:12%;background:#f4f0e9;box-shadow:none}
+.pt-wire.anatomy-horizontal b:nth-of-type(3){right:8%;top:70%;width:38%;height:12%;background:#f4f0e9;box-shadow:none}
+.pt-wire.anatomy-collage b:nth-of-type(1){left:8%;top:29%;width:44%;height:37%;transform:rotate(-5deg);background:linear-gradient(90deg,transparent 49%,#b9b2a9 50% 51%,transparent 52%),linear-gradient(0deg,transparent 49%,#b9b2a9 50% 51%,transparent 52%),#f4f0e9}
+.pt-wire.anatomy-collage b:nth-of-type(2){right:4%;top:50%;width:53%;height:34%;background:#77716b80;box-shadow:none;border:0;border-radius:45% 50% 15% 20%;transform:rotate(-12deg)}
 .pt-wire.anatomy-collage b:nth-of-type(3){display:none}
 .pt-recompose{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0;padding:12px;background:#f2efe8;border:1px solid #ded8ce;border-radius:6px}
 .pt-recompose .sa-field{flex:1;min-width:180px;margin:0}
 .pt-recompose button{white-space:normal}
-.pt-wire.vintage-preview{background:#f0ddbb}
-.pt-wire.vintage-preview i{left:8%;top:65%;width:84%;height:11%;background:#6e6150}
-.pt-wire.vintage-preview b:nth-of-type(1){left:5%;top:6%;width:44%;height:53%;background:linear-gradient(0deg,transparent 49%,#ba9e77 50% 51%,transparent 52%),#f7e9d2;box-shadow:none}
-.pt-wire.vintage-preview b:nth-of-type(2){right:5%;top:6%;width:44%;height:53%;background:linear-gradient(0deg,transparent 49%,#ba9e77 50% 51%,transparent 52%),#f7e9d2;box-shadow:none}
-.pt-wire.vintage-preview b:nth-of-type(3){left:25%;top:79%;width:50%;height:4%;background:#6e6150;border:0;box-shadow:none}
+.pt-wire.vintage-preview{background:#efeae2}
+.pt-wire.vintage-preview i{left:8%;top:65%;width:84%;height:11%;background:#605b55}
+.pt-wire.vintage-preview b:nth-of-type(1){left:5%;top:6%;width:44%;height:53%;background:linear-gradient(0deg,transparent 49%,#aaa196 50% 51%,transparent 52%),#f3efe8;box-shadow:none}
+.pt-wire.vintage-preview b:nth-of-type(2){right:5%;top:6%;width:44%;height:53%;background:linear-gradient(0deg,transparent 49%,#aaa196 50% 51%,transparent 52%),#f3efe8;box-shadow:none}
+.pt-wire.vintage-preview b:nth-of-type(3){left:25%;top:79%;width:50%;height:4%;background:#605b55;border:0;box-shadow:none}
 .pt-wire.vintage-preview em{bottom:5%}
 .pt-recompose-cta{margin:0 0 8px}
 /* The selector shows the actual shared vintage surface and supports direct keyboard/mouse selection. */
-.pt-wire,.pt-wire.vintage-preview{background:#f1ddbd url("/assets/tutorial-vintage-paper.jpg") center/100% 100% no-repeat}
-.pt-wire.domino b,.pt-wire.sketchbook b,.pt-wire.contrast b,.pt-wire.anatomy-horizontal b:nth-of-type(2),.pt-wire.anatomy-horizontal b:nth-of-type(3){background:#f8ebd1 url("/assets/tutorial-vintage-paper.jpg") center/100% 100% no-repeat}
-.pt-wire.vintage-animal b:nth-of-type(1){background:repeating-linear-gradient(0deg,transparent 0 31%,#b69b76 32% 33%),linear-gradient(90deg,transparent 49%,#b69b76 50% 51%,transparent 52%),url("/assets/tutorial-vintage-paper.jpg") center/100% 100% no-repeat}
-.pt-wire.anatomy-collage b:nth-of-type(1){background:linear-gradient(90deg,transparent 49%,#b69b76 50% 51%,transparent 52%),linear-gradient(0deg,transparent 49%,#b69b76 50% 51%,transparent 52%),url("/assets/tutorial-vintage-paper.jpg") center/100% 100% no-repeat}
-.pt-wire.vintage-preview b:nth-of-type(1),.pt-wire.vintage-preview b:nth-of-type(2){background:linear-gradient(0deg,transparent 49%,#b69b76 50% 51%,transparent 52%),url("/assets/tutorial-vintage-paper.jpg") center/100% 100% no-repeat}
+.pt-wire,.pt-wire.vintage-preview{background:#efeae2 url("/assets/tutorial-vintage-paper.jpg?v=2") center/100% 100% no-repeat}
+.pt-wire.domino b,.pt-wire.sketchbook b,.pt-wire.contrast b,.pt-wire.anatomy-horizontal b:nth-of-type(2),.pt-wire.anatomy-horizontal b:nth-of-type(3){background:#f3efe8 url("/assets/tutorial-vintage-paper.jpg?v=2") center/100% 100% no-repeat}
+.pt-wire.vintage-animal b:nth-of-type(1){background:repeating-linear-gradient(0deg,transparent 0 31%,#aaa196 32% 33%),linear-gradient(90deg,transparent 49%,#aaa196 50% 51%,transparent 52%),url("/assets/tutorial-vintage-paper.jpg?v=2") center/100% 100% no-repeat}
+.pt-wire.anatomy-collage b:nth-of-type(1){background:linear-gradient(90deg,transparent 49%,#aaa196 50% 51%,transparent 52%),linear-gradient(0deg,transparent 49%,#aaa196 50% 51%,transparent 52%),url("/assets/tutorial-vintage-paper.jpg?v=2") center/100% 100% no-repeat}
+.pt-wire.vintage-preview b:nth-of-type(1),.pt-wire.vintage-preview b:nth-of-type(2){background:linear-gradient(0deg,transparent 49%,#aaa196 50% 51%,transparent 52%),url("/assets/tutorial-vintage-paper.jpg?v=2") center/100% 100% no-repeat}
 .pt-template-choice{position:relative;display:block;cursor:pointer;text-align:center;font-size:11px;line-height:1.3;padding:5px;border:1px solid #d8d3c9;border-radius:7px;min-width:0;background:#fff}
 .pt-template-choice:hover{border-color:#7c886e}
 .pt-template-choice:has(input:checked),.pt-auto-choice:has(input:checked){border-color:#53664d;outline:2px solid #53664d;background:#eaf0e5}

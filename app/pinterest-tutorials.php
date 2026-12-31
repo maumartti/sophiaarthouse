@@ -135,9 +135,9 @@ function pt_image_prompt(array $job): string {
     $style=match($s['style']){'technical'=>'delicate graphite technical construction lines, measured proportions and realistic volume, subtle hatching',
         'simple'=>'friendly beginner pencil sketch, simple readable contours, minimal shading',
         'shading'=>'graphite sketch studies with clearly directional light and realistic tonal values',
-        default=>'natural graphite pencil lines and delicate hatching, warm white drawing paper, realistic hand-sketched appearance'};
+        default=>'natural graphite pencil lines and delicate hatching, pale neutral ivory drawing paper, realistic hand-sketched appearance'};
     $parts=[];foreach($p['steps'] as $i=>$step)$parts[]='Cell '.($i+1).': '.$step['visual'];
-    return "Create ONE original {$w}x{$h} teaching contact sheet. EXACTLY {$cols} equal-width columns and {$rows} equal-height rows, in left-to-right top-to-bottom reading order. {$s['count']} cells. Use an even very pale white/ivory paper background and no text, labels, numbers, arrows, dividers, borders, watermarks or decorative objects. Each cell has its drawing wholly within a 12% blank margin on all four edges, at a comparable scale. Same subject, fixed viewpoint and pose, same silhouette and proportions throughout (except specifically requested technique variations). Each stage logically builds from the previous one, from the simplest forms to the finished drawing. No jumps, no duplicate stages, no overlapping cells. Style: {$style}. Common subject and pose: ".$p['subject'].". Stages: ".implode(' | ',$parts);
+    return "Create ONE original {$w}x{$h} teaching contact sheet. EXACTLY {$cols} equal-width columns and {$rows} equal-height rows, in left-to-right top-to-bottom reading order. {$s['count']} cells. Use very pale neutral ivory paper (near off-white, approximately #EFEAE2), subtle realistic fine-grain sketchbook texture, not yellow, golden, orange, brown, or strongly sepia. All marks are neutral gray graphite, not brown pencil. Keep the same light paper tone in every cell and no text, labels, numbers, arrows, dividers, borders, watermarks or decorative objects. Each cell has its drawing wholly within a 12% blank margin on all four edges, at a comparable scale. Same subject, fixed viewpoint and pose, same silhouette and proportions throughout (except specifically requested technique variations). Each stage logically builds from the previous one, from the simplest forms to the finished drawing. No jumps, no duplicate stages, no overlapping cells. Style: {$style}. Common subject and pose: ".$p['subject'].". Stages: ".implode(' | ',$parts);
 }
 function pt_split($sheet,array $job,string $revision): array {
     $s=$job['settings'];$p=$job['plan'];[$cols,$rows,$w,$h]=pt_grid($s['count']);
@@ -169,6 +169,7 @@ function pt_generate_art(array $job): void {
     $sheet=imagecreatefromstring($bytes);if(!$sheet)throw new DomainException('The contact sheet could not be decoded.');
     $rev=bin2hex(random_bytes(8));
     try{
+        ptv_neutralize_sheet($sheet);
         $steps=pt_split($sheet,$job,$rev);
         $path=pc_save_jpeg($sheet,$job['id'],'tutorial-'.$rev.'-sheet');
     }finally{imagedestroy($sheet);}
@@ -193,7 +194,7 @@ function pt_title_svg(string $headline,string $color): string {
 }
 function pt_card(array $art,int $x,int $y,int $w,int $h,int $angle=0): string {
     $cx=$x+$w/2;$cy=$y+$h/2;$pad=12;
-    return '<g transform="rotate('.$angle.' '.$cx.' '.$cy.')"><rect x="'.($x+7).'" y="'.($y+10).'" width="'.$w.'" height="'.$h.'" fill="#504333" opacity=".14"/>'
+    return '<g transform="rotate('.$angle.' '.$cx.' '.$cy.')"><rect x="'.($x+7).'" y="'.($y+10).'" width="'.$w.'" height="'.$h.'" fill="#5c554d" opacity=".13"/>'
         .ptv_sheet_paper($x,$y,$w,$h)
         .ptv_image($art,$x+$pad,$y+$pad,$w-2*$pad,$h-2*$pad).'</g>';
 }
@@ -258,7 +259,7 @@ function pt_generate_covers(array $job,?string $primary=null,?bool $cta=null): v
     if(!in_array($primary,array_merge(['auto'],array_keys(pt_designs())),true))throw new DomainException('Choose a valid cover design.');
     $job['settings']['primary']=$primary;
     if($cta!==null)$job['settings']['cta']=$cta;
-    $colors=[['#f4e8d4','#33281b','#a58a62'],['#f1eddf','#302e29','#8b9175'],['#eee5db','#352d27','#b28d76'],['#f5efe5','#302d29','#a0a0a0']];
+    $colors=[['#efeae2','#34312d','#a49989'],['#efeae2','#302f2c','#93978b'],['#efeae2','#35322f','#a79b94'],['#efeae2','#302f2d','#aaa5a0']];
     shuffle($colors);$pins=[];$rev=$job['artwork']['revision'].'-'.bin2hex(random_bytes(4));
     foreach(pt_default_order($primary,$job['id'],$job['plan']) as $i=>$design){
         [$paper,$ink,$accent]=$colors[$i];

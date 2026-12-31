@@ -1,6 +1,29 @@
 <?php
 declare(strict_types=1);
 
+// Normalize the entire new graphite contact sheet to our pale neutral paper.
+// Estimate the source paper from the outside edge and retain the original
+// luminance detail, shading and grain. No API call or stored source is changed.
+function ptv_neutralize_sheet($sheet): void {
+    $w=imagesx($sheet);$h=imagesy($sheet);
+    if($w<1||$h<1||$w*$h>4000000)throw new DomainException('Invalid drawing sheet dimensions.');
+    if(!imageistruecolor($sheet)&&!imagepalettetotruecolor($sheet))throw new DomainException('Could not prepare drawing sheet.');
+    $luma=static function(int $rgb): int {
+        return (54*(($rgb>>16)&255)+183*(($rgb>>8)&255)+19*($rgb&255))>>8;
+    };
+    $samples=[];$dx=max(1,intdiv($w,45));$dy=max(1,intdiv($h,45));
+    for($y=0;$y<$h;$y+=$dy)for($x=0;$x<$w;$x+=$dx)
+        if($x<$w*.04||$x>$w*.96||$y<$h*.04||$y>$h*.96)$samples[]=$luma(imagecolorat($sheet,$x,$y));
+    sort($samples);$paper=max(195,$samples[(int)floor((count($samples)-1)*.65)]??239);
+    $lut=[];
+    for($i=0;$i<=255;$i++){
+        $t=$i/$paper;
+        $r=min(255,(int)round(239*$t));$g=min(255,(int)round(234*$t));$b=min(255,(int)round(227*$t));
+        $lut[$i]=($r<<16)|($g<<8)|$b;
+    }
+    for($y=0;$y<$h;$y++)for($x=0;$x<$w;$x++)imagesetpixel($sheet,$x,$y,$lut[$luma(imagecolorat($sheet,$x,$y))]);
+}
+
 // Local-only artwork processing. Convert graphite on pale paper to an ink mask
 // so the final study blends into the cover instead of sitting inside a white rectangle.
 function ptv_ink_image($source,string $ink): array {
@@ -103,7 +126,7 @@ function ptv_rule(int $y,string $accent): string {
 }
 function ptv_grid(array $art,array $indices,int $x,int $y,int $w,int $h,string $accent,bool $tape=true): string {
     $cols=2;$rows=(int)ceil(count($indices)/$cols);$pad=15;$cw=($w-2*$pad)/$cols;$ch=($h-2*$pad)/$rows;
-    $svg='<rect x="'.($x+8).'" y="'.($y+10).'" width="'.$w.'" height="'.$h.'" rx="5" fill="#4c3825" opacity=".12"/><rect x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" rx="5" fill="#fff8e8" stroke="'.$accent.'" stroke-opacity=".5" stroke-width="2"/>'.ptv_sheet_paper($x,$y,$w,$h,$accent);
+    $svg='<rect x="'.($x+8).'" y="'.($y+10).'" width="'.$w.'" height="'.$h.'" rx="5" fill="#5c554d" opacity=".12"/><rect x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" rx="5" fill="#f4f0e9" stroke="'.$accent.'" stroke-opacity=".5" stroke-width="2"/>'.ptv_sheet_paper($x,$y,$w,$h,$accent);
     if($tape)$svg.='<path d="M'.($x+$w*.32).' '.($y-10).' l'.($w*.38).' -13 3 34 -'.($w*.38).' 13Z" fill="'.$accent.'" opacity=".55"/>';
     foreach($indices as $i=>$idx){
         $left=(int)round($x+$pad+($i%$cols)*$cw);$top=(int)round($y+$pad+intdiv($i,$cols)*$ch);
@@ -134,7 +157,7 @@ function ptv_cover_svg(array $job,string $design,string $paper,string $ink,strin
     $svg.='<text x="500" y="83" font-family="DejaVu Serif" font-size="25" font-style="italic" text-anchor="middle" fill="'.$ink.'">Sophia Art House</text>';
     if($design==='anatomy-collage'){
         // Irregular torn-paper title strip; the content, not the template, supplies the typography.
-        $svg.='<path d="M48 112 L94 99 148 109 205 101 263 109 338 99 401 111 469 99 530 109 600 101 675 111 742 99 802 106 865 99 953 113 L945 345 895 359 831 346 769 357 700 346 636 359 572 348 510 359 446 349 381 358 317 348 255 356 193 347 128 358 51 347Z" fill="#fff8e8" fill-opacity=".48" stroke="'.$accent.'" stroke-opacity=".38" stroke-width="3"/>';
+        $svg.='<path d="M48 112 L94 99 148 109 205 101 263 109 338 99 401 111 469 99 530 109 600 101 675 111 742 99 802 106 865 99 953 113 L945 345 895 359 831 346 769 357 700 346 636 359 572 348 510 359 446 349 381 358 317 348 255 356 193 347 128 358 51 347Z" fill="#f4f0e9" fill-opacity=".48" stroke="'.$accent.'" stroke-opacity=".38" stroke-width="3"/>';
         $svg.=ptv_title($job['plan']['headline'],$ink,true,110,239);
         $svg.=ptv_grid($art,$samples,55,405,460,585,$accent);
         $svg.=ptv_sprig(866,388,26,$accent,1.35);
@@ -184,8 +207,8 @@ function ptv_preview_paper(string $paper): string {
     return '<defs><image id="pt-paper-texture" width="1000" height="1500" preserveAspectRatio="none" xlink:href="'.ptv_paper_texture_uri().'"/></defs>'
         .'<rect width="1000" height="1500" fill="'.$paper.'"/>'.ptv_paper_texture(0,0,1000,1500);
 }
-function ptv_sheet_paper(int $x,int $y,int $w,int $h,string $accent='#b6a185'): string {
-    return '<rect x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" fill="#fff0d6"/>'
+function ptv_sheet_paper(int $x,int $y,int $w,int $h,string $accent='#aaa196'): string {
+    return '<rect x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" fill="#f3efe8"/>'
         .ptv_paper_texture($x,$y,$w,$h,.76)
         .'<rect x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" fill="none" stroke="'.$accent.'" stroke-opacity=".7" stroke-width="2"/>';
 }
@@ -221,7 +244,7 @@ function ptv_preview_cover_svg(array $job,string $paper,string $ink,string $acce
         $svg.=ptv_image($loader($steps[$idx]['path'],$ink),$x+14,$y+12,438,353);
     }
     $outline=ptv_preview_torn_path();
-    $svg.='<path d="'.$outline.'" transform="translate(0 5)" fill="#76502b" opacity=".14"/><path d="'.$outline.'" fill="#fff1d6" fill-opacity=".56" stroke="#fff4dc" stroke-opacity=".8" stroke-width="2"/>';
+    $svg.='<path d="'.$outline.'" transform="translate(0 5)" fill="#61574d" opacity=".14"/><path d="'.$outline.'" fill="#f4f0e9" fill-opacity=".56" stroke="#faf8f3" stroke-opacity=".8" stroke-width="2"/>';
     $svg.=ptv_preview_botanical(12,875,-9,$ink,$accent).ptv_preview_botanical(985,1280,171,$ink,$accent);
     // Make the subject headline the largest element and keep the promise beneath it.
     $svg.=ptv_title($job['plan']['headline'],$ink,true,865,264,126,850);
