@@ -136,8 +136,9 @@ function pt_image_prompt(array $job): string {
         'simple'=>'friendly beginner pencil sketch, simple readable contours, minimal shading',
         'shading'=>'graphite sketch studies with clearly directional light and realistic tonal values',
         default=>'natural graphite pencil lines and delicate hatching, pale neutral ivory drawing paper, realistic hand-sketched appearance'};
+    $animalLayout=pt_design_family($p)==='animal'?'Each animal occupies as much of its cell as the natural pose permits, with about 8% clear padding, no large empty field around the subject, no enclosing rectangle, frame, or box around individual drawings. Make faint early construction strokes readable in graphite.':'Each cell has its drawing wholly within a 12% blank margin on all four edges, at a comparable scale.';
     $parts=[];foreach($p['steps'] as $i=>$step)$parts[]='Cell '.($i+1).': '.$step['visual'];
-    return "Create ONE original {$w}x{$h} teaching contact sheet. EXACTLY {$cols} equal-width columns and {$rows} equal-height rows, in left-to-right top-to-bottom reading order. {$s['count']} cells. Use very pale neutral ivory paper (near off-white, approximately #EFEAE2), subtle realistic fine-grain sketchbook texture, not yellow, golden, orange, brown, or strongly sepia. All marks are neutral gray graphite, not brown pencil. Keep the same light paper tone in every cell and no text, labels, numbers, arrows, dividers, borders, watermarks or decorative objects. Each cell has its drawing wholly within a 12% blank margin on all four edges, at a comparable scale. Same subject, fixed viewpoint and pose, same silhouette and proportions throughout (except specifically requested technique variations). Each stage logically builds from the previous one, from the simplest forms to the finished drawing. No jumps, no duplicate stages, no overlapping cells. Style: {$style}. Common subject and pose: ".$p['subject'].". Stages: ".implode(' | ',$parts);
+    return "Create ONE original {$w}x{$h} teaching contact sheet. EXACTLY {$cols} equal-width columns and {$rows} equal-height rows, in left-to-right top-to-bottom reading order. {$s['count']} cells. Use very pale neutral ivory paper (near off-white, approximately #EFEAE2), subtle realistic fine-grain sketchbook texture, not yellow, golden, orange, brown, or strongly sepia. All marks are neutral gray graphite, not brown pencil. Keep the same light paper tone in every cell and no text, labels, numbers, arrows, dividers, borders, watermarks or decorative objects. {$animalLayout} Same subject, fixed viewpoint and pose, same silhouette and proportions throughout (except specifically requested technique variations). Each stage logically builds from the previous one, from the simplest forms to the finished drawing. No jumps, no duplicate stages, no overlapping cells. Style: {$style}. Common subject and pose: ".$p['subject'].". Stages: ".implode(' | ',$parts);
 }
 function pt_split($sheet,array $job,string $revision): array {
     $s=$job['settings'];$p=$job['plan'];[$cols,$rows,$w,$h]=pt_grid($s['count']);
@@ -263,7 +264,7 @@ function pt_generate_covers(array $job,?string $primary=null,?bool $cta=null): v
     shuffle($colors);$pins=[];$rev=$job['artwork']['revision'].'-'.bin2hex(random_bytes(4));
     foreach(pt_default_order($primary,$job['id'],$job['plan']) as $i=>$design){
         [$paper,$ink,$accent]=$colors[$i];
-        $im=pc_cover_rasterize(pt_cover_svg($job,$design,$paper,$ink,$accent));
+        $im=pc_cover_rasterize(pt_cover_svg($job,$design,$paper,$ink,$accent),$design==='vintage-animal');
         try{$path=pc_save_jpeg($im,$job['id'],'tutorial-'.$rev.'-cover-'.$design);}finally{imagedestroy($im);}
         $pins[]=$job['plan']['pins'][$i]+['image'=>$path,'id'=>'tutorial-'.$design,'template_id'=>$design,'template_name'=>pt_designs()[$design],
             'alt'=>$job['plan']['headline'].' — '.pt_designs()[$design].' with original progressive drawing previews'];

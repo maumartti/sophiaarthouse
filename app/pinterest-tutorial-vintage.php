@@ -26,7 +26,7 @@ function ptv_neutralize_sheet($sheet): void {
 
 // Local-only artwork processing. Convert graphite on pale paper to an ink mask
 // so the final study blends into the cover instead of sitting inside a white rectangle.
-function ptv_ink_image($source,string $ink): array {
+function ptv_ink_image($source,string $ink,bool $animal=false): array {
     $w=imagesx($source);$h=imagesy($source);
     if($w<1||$h<1||$w*$h>4000000)throw new DomainException('Invalid illustration size.');
     $luma=static function(int $rgb): int {
@@ -40,11 +40,42 @@ function ptv_ink_image($source,string $ink): array {
     }
     sort($samples);$paper=max(195,$samples[(int)floor((count($samples)-1)*.65)]??245);
     $white=max(190,$paper-5);$minX=$w;$minY=$h;$maxX=-1;$maxY=-1;
-    for($y=0;$y<$h;$y++)for($x=0;$x<$w;$x++){
-        if($luma(imagecolorat($source,$x,$y))<$white-17){$minX=min($minX,$x);$minY=min($minY,$y);$maxX=max($maxX,$x);$maxY=max($maxY,$y);}
+    $frameX=[];$frameY=[];
+    if($animal){
+        // Only remove unusually long, straight lines near the cell edges.
+        // The subject itself (including faint construction shapes) must remain.
+        foreach([true,false] as $horizontal){
+            $across=$horizontal?$w:$h;$length=$horizontal?$h:$w;
+            for($i=0;$i<$length;$i++){
+                if($i>$length*.28&&$i<$length*.72)continue;
+                $run=0;$gap=0;$longest=0;
+                for($j=0;$j<$across;$j++){
+                    $v=$luma(imagecolorat($source,$horizontal?$j:$i,$horizontal?$i:$j));
+                    if($v<$white-7){$run+=1+$gap;$gap=0;$longest=max($longest,$run);}
+                    elseif(++$gap>2){$run=0;$gap=0;}
+                }
+                if($longest>=$across*.56){
+                    for($k=max(0,$i-2);$k<=min($length-1,$i+2);$k++){
+                        if($horizontal)$frameY[$k]=true;else $frameX[$k]=true;
+                    }
+                }
+            }
+        }
+        // Small amounts of noise and isolated stray marks do not determine the crop.
+        $rows=array_fill(0,$h,0);$cols=array_fill(0,$w,0);
+        for($y=0;$y<$h;$y++)if(!isset($frameY[$y]))for($x=0;$x<$w;$x++){
+            if(!isset($frameX[$x])&&$luma(imagecolorat($source,$x,$y))<$white-11){$rows[$y]++;$cols[$x]++;}
+        }
+        $minRow=max(2,(int)round($w*.005));$minCol=max(2,(int)round($h*.005));
+        foreach($rows as $i=>$count)if($count>=$minRow){$minY=min($minY,$i);$maxY=max($maxY,$i);}
+        foreach($cols as $i=>$count)if($count>=$minCol){$minX=min($minX,$i);$maxX=max($maxX,$i);}
+    }else{
+        for($y=0;$y<$h;$y++)for($x=0;$x<$w;$x++){
+            if($luma(imagecolorat($source,$x,$y))<$white-17){$minX=min($minX,$x);$minY=min($minY,$y);$maxX=max($maxX,$x);$maxY=max($maxY,$y);}
+        }
     }
-    if($maxX<0||$maxY<0){$minX=0;$minY=0;$maxX=$w-1;$maxY=$h-1;}
-    $pad=max(5,(int)round(min($w,$h)*.025));
+    if($maxX<0||$maxY<0||$minX>$maxX||$minY>$maxY){$minX=0;$minY=0;$maxX=$w-1;$maxY=$h-1;}
+    $pad=$animal?max(4,(int)round(min($maxX-$minX+1,$maxY-$minY+1)*.035)):max(5,(int)round(min($w,$h)*.025));
     $minX=max(0,$minX-$pad);$minY=max(0,$minY-$pad);$maxX=min($w-1,$maxX+$pad);$maxY=min($h-1,$maxY+$pad);
     $cw=$maxX-$minX+1;$ch=$maxY-$minY+1;$out=imagecreatetruecolor($cw,$ch);
     if(!$out)throw new DomainException('Could not prepare pencil illustration.');
@@ -56,7 +87,7 @@ function ptv_ink_image($source,string $ink): array {
             $value=$luma(imagecolorat($source,$minX+$x,$minY+$y));
             $strength=max(0,min(1,($white-$value)/max(1,$white-22)));
             // Preserve soft graphite transitions, removing only the pale sheet.
-            $alpha=(int)round(127*(1-pow($strength,.9)));
+            $alpha=isset($frameX[$minX+$x])||isset($frameY[$minY+$y])?127:(int)round(127*(1-pow($strength,$animal?.72:.9)));
             imagesetpixel($out,$x,$y,$colors[$alpha]);
         }
         ob_start();try{if(!imagepng($out,null,6))throw new DomainException('Could not encode the pencil mask.');$bytes=ob_get_contents();}finally{ob_end_clean();}
@@ -64,13 +95,13 @@ function ptv_ink_image($source,string $ink): array {
         return ['uri'=>'data:image/png;base64,'.base64_encode($bytes),'w'=>$cw,'h'=>$ch];
     }finally{imagedestroy($out);}
 }
-function ptv_ink_uri(string $path,string $ink): array {
+function ptv_ink_uri(string $path,string $ink,bool $animal=false): array {
     $img=imagecreatefromjpeg(pc_local_path($path));
     if(!$img)throw new DomainException('A pencil illustration could not be opened.');
-    try{return ptv_ink_image($img,$ink);}finally{imagedestroy($img);}
+    try{return ptv_ink_image($img,$ink,$animal);}finally{imagedestroy($img);}
 }
-function ptv_image(array $art,int $x,int $y,int $w,int $h): string {
-    return '<image x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" preserveAspectRatio="xMidYMid meet" xlink:href="'.$art['uri'].'"/>';
+function ptv_image(array $art,int $x,int $y,int $w,int $h,string $align='xMidYMid'): string {
+    return '<image x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" preserveAspectRatio="'.$align.' meet" xlink:href="'.$art['uri'].'"/>';
 }
 function ptv_samples(int $n,int $count,bool $includeFinal=false): array {
     $end=$includeFinal?$n-1:$n-2;$count=min($count,$end+1);
@@ -136,13 +167,65 @@ function ptv_grid(array $art,array $indices,int $x,int $y,int $w,int $h,string $
     for($i=1;$i<$rows;$i++)$svg.='<path d="M'.($x+$pad).' '.($y+$pad+$i*$ch).' H'.($x+$w-$pad).'" stroke="'.$accent.'" stroke-width="1.4" opacity=".48"/>';
     return $svg;
 }
-function ptv_cta(array $s,string $ink,string $accent): string {
+// Animal covers use a larger, bookish italic headline and an independent real step count.
+function ptv_animal_title(string $headline,int $n,string $style,string $ink): string {
+    $font=pc_cover_font_path('Lora-BoldItalic');
+    if(!is_readable($font))throw new DomainException('The animal cover font is missing. Update the website files.');
+    $headline=trim(preg_replace('/\s+/u',' ',$headline)??$headline);
+    $headline=trim(preg_replace('/\s+in\s+\d+\s+(?:easy\s+)?steps\s*$/i','',$headline)??$headline);
+    if(preg_match('/^(?:How to )?Draw\s+(.+)$/i',$headline,$m)){
+        $lines=['How to Draw',$m[1]];
+    }elseif(preg_match('/^(How to (?:Sketch|Shade|Paint))\s+(.+)$/i',$headline,$m)){
+        $lines=[$m[1],$m[2]];
+    }else{
+        $words=preg_split('/\s+/u',$headline)?:[$headline];$best=INF;$lines=[$headline];
+        for($i=1;$i<count($words);$i++){
+            $one=implode(' ',array_slice($words,0,$i));$two=implode(' ',array_slice($words,$i));
+            $width=max(pc_cover_measure($one,100,$font),pc_cover_measure($two,100,$font));
+            if($width<$best){$best=$width;$lines=[$one,$two];}
+        }
+    }
+    $out='';
+    foreach($lines as $i=>$line){
+        $size=(int)max(12,min(137,floor(100*915/max(1,pc_cover_measure($line,100,$font)))));
+        $y=count($lines)===1?205:135+$i*133;
+        $out.='<text x="500" y="'.$y.'" text-anchor="middle" font-family="Lora" font-style="italic" font-weight="700" font-size="'.$size.'" fill="'.$ink.'">'.pc_cover_xml($line).'</text>';
+    }
+    $label='in '.$n.(in_array($style,['pencil','simple'],true)?' Easy Steps':' Steps');
+    $size=(int)min(100,floor(100*885/max(1,pc_cover_measure($label,100,$font))));
+    return $out.'<text x="500" y="390" text-anchor="middle" font-family="Lora" font-style="italic" font-weight="700" font-size="'.$size.'" fill="'.$ink.'">'.pc_cover_xml($label).'</text>';
+}
+function ptv_animal_grid(array $art,array $indices,string $accent): string {
+    $x=32;$y=490;$w=537;$h=700;$pad=21;$rows=(int)ceil(count($indices)/2);
+    $cw=($w-2*$pad)/2;$ch=($h-2*$pad)/$rows;
+    // Paper edge, soft layered shadow and muted green tape, not rectangular image borders.
+    $outline='M'.$x.' '.($y+8);
+    for($i=10;$i<$w;$i+=13)$outline.=' L'.($x+$i).' '.($y+($i*17%9));
+    $outline.=' L'.($x+$w-2).' '.($y+8);
+    for($i=15;$i<$h;$i+=13)$outline.=' L'.($x+$w-($i*13%7)).' '.($y+$i);
+    for($i=$w-5;$i>0;$i-=13)$outline.=' L'.($x+$i).' '.($y+$h-($i*19%8));
+    for($i=$h-8;$i>0;$i-=13)$outline.=' L'.($x+($i*11%7)).' '.($y+$i);
+    $outline.=' Z';
+    $svg='<defs><clipPath id="animal-paper-clip"><path d="'.$outline.'"/></clipPath></defs>';
+    foreach([[5,10,.10],[2,5,.13]] as [$dx,$dy,$opacity])$svg.='<path d="'.$outline.'" transform="translate('.$dx.' '.$dy.')" fill="#74685c" opacity="'.$opacity.'"/>';
+    $svg.='<path d="'.$outline.'" fill="#f4f0e9" stroke="'.$accent.'" stroke-width="2" stroke-opacity=".5"/><g clip-path="url(#animal-paper-clip)">'.ptv_paper_texture($x,$y,$w,$h,.72).'</g>';
+    $svg.='<path d="M214 477 L386 461 390 501 216 516Z" fill="#929b81" opacity=".69"/>';
+    $svg.='<rect x="'.($x+$pad).'" y="'.($y+$pad).'" width="'.($w-2*$pad).'" height="'.($h-2*$pad).'" stroke="'.$accent.'" stroke-width="1.5" stroke-opacity=".62" fill="none"/>';
+    foreach($indices as $i=>$idx){
+        $left=(int)round($x+$pad+($i%2)*$cw);$top=(int)round($y+$pad+intdiv($i,2)*$ch);
+        $svg.=ptv_image($art[$idx],$left+6,$top+5,(int)$cw-12,(int)$ch-10);
+    }
+    $svg.='<path d="M'.($x+$w/2).' '.($y+$pad).' V'.($y+$h-$pad).'" stroke="'.$accent.'" stroke-width="1.5" opacity=".62"/>';
+    for($i=1;$i<$rows;$i++)$svg.='<path d="M'.($x+$pad).' '.($y+$pad+$i*$ch).' H'.($x+$w-$pad).'" stroke="'.$accent.'" stroke-width="1.5" opacity=".62"/>';
+    return $svg;
+}
+function ptv_cta(array $s,string $ink,string $accent,bool $animal=false): string {
     $svg='';
     if($s['cta']??false){
         $label=match($s['cta_text']??'tutorial'){'learn'=>'Learn to draw','guide'=>'See the full guide',default=>'View Full Tutorial'};
-        $svg.='<rect x="93" y="1301" width="814" height="106" rx="53" fill="#e60023"/><text x="465" y="1368" text-anchor="middle" font-family="DejaVu Sans" font-weight="700" font-size="48" fill="#ffffff">'.pc_cover_xml($label).'</text>'.pt_arrow(770,1354,839,1354,'#ffffff');
+        $svg.='<rect x="93" y="1301" width="814" height="106" rx="53" fill="#e60023"/><text x="465" y="1368" text-anchor="middle" font-family="DejaVu Sans" font-weight="700" font-size="'.($animal?54:48).'" fill="#ffffff">'.pc_cover_xml($label).'</text>'.pt_arrow(770,1354,839,1354,'#ffffff');
     }else $svg.=ptv_rule(1355,$accent);
-    $svg.='<text x="500" y="1455" text-anchor="middle" font-family="DejaVu Serif" font-size="25" letter-spacing="4" fill="'.$ink.'">SOPHIAARTHOUSE.COM</text>';
+    $svg.='<text x="500" y="1455" text-anchor="middle" font-family="'.($animal?'DejaVu Sans':'DejaVu Serif').'" font-size="'.($animal?31:25).'" letter-spacing="4" fill="'.$ink.'">SOPHIAARTHOUSE.COM</text>';
     if($s['border']??false)$svg.='<rect x="6" y="6" width="988" height="1488" rx="23" stroke="#e60023" stroke-width="12" fill="none"/>';
     return $svg;
 }
@@ -151,10 +234,10 @@ function ptv_cover_svg(array $job,string $design,string $paper,string $ink,strin
     if($n<4)throw new DomainException('At least four drawing panels are needed.');
     if($design==='vintage-preview')return ptv_preview_cover_svg($job,$paper,$ink,$accent,$loader);
     $samples=ptv_samples($n,$design==='vintage-animal'?6:($design==='anatomy-collage'?4:3),$design==='vintage-animal');
-    $loader=$loader??'ptv_ink_uri';
+    $loader=$loader??static fn($path,$color)=>ptv_ink_uri($path,$color,$design==='vintage-animal');
     $art=[];foreach(array_unique(array_merge($samples,[$last])) as $idx)$art[$idx]=$loader($steps[$idx]['path'],$ink);
     $svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1500" viewBox="0 0 1000 1500">'.ptv_paper($paper,$ink,$accent,$design);
-    $svg.='<text x="500" y="83" font-family="DejaVu Serif" font-size="25" font-style="italic" text-anchor="middle" fill="'.$ink.'">Sophia Art House</text>';
+    if($design!=='vintage-animal')$svg.='<text x="500" y="83" font-family="DejaVu Serif" font-size="25" font-style="italic" text-anchor="middle" fill="'.$ink.'">Sophia Art House</text>';
     if($design==='anatomy-collage'){
         // Irregular torn-paper title strip; the content, not the template, supplies the typography.
         $svg.='<path d="M48 112 L94 99 148 109 205 101 263 109 338 99 401 111 469 99 530 109 600 101 675 111 742 99 802 106 865 99 953 113 L945 345 895 359 831 346 769 357 700 346 636 359 572 348 510 359 446 349 381 358 317 348 255 356 193 347 128 358 51 347Z" fill="#f4f0e9" fill-opacity=".48" stroke="'.$accent.'" stroke-opacity=".38" stroke-width="3"/>';
@@ -178,15 +261,16 @@ function ptv_cover_svg(array $job,string $design,string $paper,string $ink,strin
         }
         $svg.=ptv_image($art[$last],352,398,602,875).ptv_sprig(914,371,85,$accent,.64);
     }else{
-        $svg.=ptv_title($job['plan']['headline'],$ink,true,100,205);
-        $stepLabel='in '.$n.(in_array($job['settings']['style']??'pencil',['pencil','simple'],true)?' Easy Steps':' Steps');
-        $svg.='<text x="500" y="350" text-anchor="middle" font-family="DejaVu Serif" font-style="italic" font-size="49" font-weight="700" fill="'.$ink.'">'.pc_cover_xml($stepLabel).'</text>'.ptv_rule(369,$accent);
-        $svg.=ptv_sprig(53,285,-21,$accent,.78).ptv_sprig(904,367,47,$accent,.84);
-        $svg.=ptv_grid($art,$samples,55,465,465,690,$accent);
-        $svg.=ptv_image($art[$last],459,401,496,879);
-        $svg.=ptv_sprig(917,1269,115,$accent,.66);
+        $svg.=ptv_animal_title($job['plan']['headline'],$n,$job['settings']['style']??'pencil',$ink);
+        $svg.='<path d="M147 441 Q294 397 486 422 T842 419" fill="none" stroke="'.$ink.'" stroke-opacity=".65" stroke-width="4" stroke-linecap="round"/>';
+        $svg.=ptv_sprig(20,20,-18,$accent,.85).ptv_sprig(914,393,46,$accent,1.05);
+        $svg.=ptv_animal_grid($art,$samples,$accent);
+        // Large finished study at right, grounded near the card's bottom.
+        // A narrow overlap gives depth without obscuring the six drawing stages.
+        $svg.=ptv_image($art[$last],510,480,473,765,'xMaxYMax');
+        $svg.=ptv_sprig(20,1382,-20,$accent,.95).ptv_sprig(924,1414,72,$accent,.95);
     }
-    return $svg.ptv_cta($job['settings'],$ink,$accent).'</svg>';
+    return $svg.ptv_cta($job['settings'],$ink,$accent,$design==='vintage-animal').'</svg>';
 }
 
 // The preview template shows a fixed two-by-two selection of real tutorial

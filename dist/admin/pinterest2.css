@@ -67,3 +67,9 @@
 .pt-auto-choice small{display:block;font-size:12px;margin-top:3px;color:#5b6256}
 .pt-layout-examples.no-cta .pt-wire em{visibility:hidden}
 .pt-layout-examples.has-border .pt-wire{outline:2px solid #e60023;outline-offset:-2px}
+/* Large three-line animal headline and larger six-panel taped study. */
+.pt-wire.vintage-animal i{left:9%;top:5%;width:82%;height:22%;background:repeating-linear-gradient(0deg,#605b55 0 22%,transparent 23% 37%);border-radius:1px}
+.pt-wire.vintage-animal b:nth-of-type(1){left:3.2%;top:32.7%;width:53.7%;height:46.7%}
+.pt-wire.vintage-animal b:nth-of-type(1)::before{content:"";position:absolute;left:35%;top:-4%;width:32%;height:7%;background:#929b81b0;transform:rotate(-5deg)}
+.pt-wire.vintage-animal b:nth-of-type(2){right:1.7%;top:33%;width:47.3%;height:48%;background:#716b6380}
+.pt-wire.vintage-animal em{left:9.3%;width:81.4%;bottom:6.2%}

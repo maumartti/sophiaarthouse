@@ -48,6 +48,15 @@ ptv_check($png!==false,'transparent mask encoded');
 ptv_check(((imagecolorat($png,0,0)>>24)&127)===127,'paper removed');
 ptv_check(((imagecolorat($png,(int)($ink['w']/2),(int)($ink['h']/2))>>24)&127)<40,'graphite retained');
 imagedestroy($png);
+// The new animal crop removes the accidental frame and avoids enlarging blank margins.
+$framed=imagecreatetruecolor(300,400);
+imagefill($framed,0,0,imagecolorallocate($framed,239,234,227));
+$line=imagecolorallocate($framed,184,181,177);
+imagerectangle($framed,25,30,275,370,$line);
+imageellipse($framed,150,200,100,120,$line);
+$cropped=ptv_ink_image($framed,'#34312d',true);imagedestroy($framed);
+ptv_check($cropped['w']<135&&$cropped['h']<155&&$cropped['w']>90&&$cropped['h']>105,'animal tightly crops the sketch instead of its frame');
+ptv_check(is_readable(pc_cover_font_path('Lora-BoldItalic')),'bundled animal headline font');
 $job=['settings'=>['cta'=>true,'cta_text'=>'tutorial','border'=>true],
     'plan'=>['headline'=>'How to Draw a Head'],
     'artwork'=>['steps'=>array_fill(0,6,['path'=>'fixture'])]];
@@ -55,12 +64,25 @@ foreach(array_diff(array_keys(pt_designs()),['vintage-preview']) as $design){
     $svg=pt_cover_svg($job,$design,'#efeae2','#34312d','#a49989',static fn($path,$color)=>$ink);
     ptv_check(stripos($svg,'View Full Tutorial')!==false&&str_contains($svg,'SOPHIAARTHOUSE.COM'),'CTA and branding '.$design);
     ptv_check(substr_count($svg,'data:image/jpeg;base64,')===1&&str_contains($svg,'#pt-paper-texture'),'single shared paper texture '.$design);
-    $render=pc_cover_rasterize($svg);
+    $render=pc_cover_rasterize($svg,$design==='vintage-animal');
     try{ptv_check(imagesx($render)===1000&&imagesy($render)===1500,'render size '.$design);}
     finally{imagedestroy($render);}
     echo "OK: ".$design."\n";
 }
 // Four samples, but actual total steps; the button can be removed independently.
+// The animal layout features exactly six real stages, plus the large finish.
+$job['plan']['headline']='Draw a Hen in Profile';
+$job['artwork']['steps']=array_map(static fn($i)=>['path'=>'fixture-'.$i],range(0,9));
+$loaded=[];
+$svg=ptv_cover_svg($job,'vintage-animal','#efeae2','#34312d','#a49989',static function($path,$color)use($ink,&$loaded){$loaded[]=$path;return $ink;});
+ptv_check($loaded===['fixture-0','fixture-2','fixture-4','fixture-5','fixture-7','fixture-9'],'six real animal stages sampled');
+ptv_check(substr_count($svg,'data:image/png;base64,')===7,'six stages plus final artwork');
+ptv_check(str_contains($svg,'How to Draw')&&str_contains($svg,'a Hen in Profile')&&str_contains($svg,'in 10 Easy Steps')&&str_contains($svg,'font-family="Lora"'),'large animal title and true count');
+ptv_check(str_contains($svg,'animal-paper-clip')&&!str_contains($svg,'>Sophia Art House<'),'torn card, no small header');
+$job['settings']['cta']=false;$job['settings']['border']=false;
+$svg=ptv_cover_svg($job,'vintage-animal','#efeae2','#34312d','#a49989',static fn($path,$color)=>$ink);
+ptv_check(!str_contains($svg,'View Full Tutorial')&&!str_contains($svg,'#e60023'),'animal CTA optional');
+$job['settings']['cta']=true;$job['settings']['border']=true;
 $job['plan']['headline']='How to Draw an Otter';
 $job['artwork']['steps']=array_map(static fn($i)=>['path'=>'fixture-'.$i],range(0,9));
 $loaded=[];
