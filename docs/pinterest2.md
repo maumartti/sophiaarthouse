@@ -12,6 +12,7 @@ git pull --ff-only
 php8.3 -l app/pinterest-tutorials.php
 php8.3 -l dist/admin/pinterest2.php
 php8.3 bin/test-pinterest-tutorials.php
+php8.3 bin/test-pinterest2-crops.php
 php8.3 bin/test-pinterest2-ai-covers.php
 php8.3 bin/install-pinterest-tutorials.php
 ```
@@ -34,3 +35,8 @@ The 15-step sheet is 1536×2560 (3 columns × 5 rows), and the 20-step sheet is 
 
 ### Multi Formas (AI)
 Choose **Multi Formas · AI** as the preferred main cover, or select it in AI recomposition. It uses the same single 1024×1536 image request and optional red CTA as the other AI layouts. The large finished drawing appears beneath the headline, followed by irregular groups of smaller, mostly unfinished construction sketches. The existing first-cover selection and three-cover review are retained. Choose **Drawing ideas / varied studies** for separate views, details and variations rather than a single step-by-step lesson. This format uses AI covers and a truthful headline with the actual number of ideas. Existing tutorials remain unchanged.
+
+### Repair drawing crops without AI
+Pinterest 2 now saves the complete sheet before separating its drawings. It looks for actual near-empty horizontal gutters and independent vertical gutters within each row, rather than cutting fixed-size squares. If the grid has no reliable separation, it pauses before generating covers.
+
+Load a saved tutorial or published article from history. Use **Fix image crops · no AI** to detect the margins again, or **Adjust crop lines** to set the row and column divisions on the original sheet. The preview shows the lines as percentages; apply them using **Apply adjusted crops · no AI** and inspect every individual drawing. Neither command issues API requests. For an existing article, only its individual drawing links are replaced; the body text, title, cover images, URL, and publication state are preserved. Previously generated covers are not rebuilt automatically. The reference sheet and old image files are retained. If drawings actually overlap in the original sheet or a feature is missing from it, moving crop lines cannot restore that feature; review the original and regenerate only if necessary.

@@ -93,7 +93,7 @@ function pta_save_cover(string $bytes,array $job,array $batch,int $index): strin
     }finally{imagedestroy($im);}
 }
 function pta_start_batch(array $job,string $primary,bool $cta,string $quality): array {
-    if($job['post_id']||empty($job['artwork']['steps']))throw new DomainException('Create the drawing sheet first.');
+    if($job['post_id']||!pt_crops_ready($job))throw new DomainException('Finish separating the drawing sheet first.');
     if(!in_array($primary,array_merge(['auto'],array_keys(pt_designs())),true))throw new DomainException('Choose a valid cover design.');
     if(!empty($job['manifest']['cover_batch']))throw new DomainException('An AI cover batch is already in progress. Continue it or switch to local covers.');
     $settings=$job['settings'];$settings['primary']=$primary;$settings['cta']=$cta;
@@ -137,7 +137,7 @@ function pta_compact_reference(array $job,string $dir): ?string {
 }
 // One billable request per HTTP action: progress survives browser refreshes and timeouts.
 function pta_generate_next(array $job,int $expected): void {
-    if($job['post_id']||empty($job['artwork']['sheet']))throw new DomainException('Create the drawing sheet first.');
+    if($job['post_id']||!pt_crops_ready($job))throw new DomainException('Finish separating the drawing sheet first.');
     if(empty($job['manifest']['cover_batch'])){
         if($expected!==0||($job['settings']['cover_mode']??'local')!=='ai')throw new DomainException('Reload the saved cover progress.');
         $job=pta_start_batch($job,$job['settings']['primary']??'auto',(bool)($job['settings']['cta']??false),$job['settings']['cover_quality']??'medium');

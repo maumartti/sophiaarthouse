@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/pinterest-collections.php';
 require_once __DIR__.'/pinterest-tutorial-vintage.php';
 require_once __DIR__.'/pinterest-tutorial-ai-covers.php';
+require_once __DIR__.'/pinterest-tutorial-crop.php';
 
 function pt_ready(): bool {
     try {q('SELECT 1 FROM pinterest_tutorials LIMIT 1');return true;}
@@ -148,14 +149,15 @@ function pt_image_prompt(array $job): string {
         'simple'=>'friendly beginner pencil sketch, simple readable contours, minimal shading',
         'shading'=>'graphite sketch studies with clearly directional light and realistic tonal values',
         default=>'natural graphite pencil lines and delicate hatching, pale neutral ivory drawing paper, realistic hand-sketched appearance'};
-    $animalLayout=pt_design_family($p)==='animal'?'Each animal occupies as much of its cell as the natural pose permits, with about 8% clear padding, no large empty field around the subject, no enclosing rectangle, frame, or box around individual drawings. Make faint early construction strokes readable in graphite.':'Each cell has its drawing wholly within a 12% blank margin on all four edges, at a comparable scale.';
+    $animalLayout=pt_design_family($p)==='animal'?'Each animal occupies as much of its cell as the natural pose permits, with at least 12% completely blank padding on ALL four sides, no oversized drawing or contact with another cell, no enclosing rectangle, frame, or box around individual drawings. Make faint early construction strokes readable in graphite.':'Each cell has its drawing wholly within a 12% blank margin on all four edges, at a comparable scale.';
     $parts=[];foreach($p['steps'] as $i=>$step){
         $label=$s['count']>10?'Row '.(intdiv($i,$cols)+1).', column '.($i%$cols+1).', '.(pt_is_ideas($s)?'idea ':'stage ').($i+1):'Cell '.($i+1);
         $parts[]=$label.': '.$step['visual'];
     }
-    $gridInstructions=$s['count']>10?"Every one of the {$rows} rows must contain exactly {$cols} separate drawings; the invisible grid cells must all be filled, each with 512x512 pixels. Do not merge, omit, repeat or span cells.":'';
+    $gridInstructions="Every row must contain exactly {$cols} separate drawings; every column must contain exactly {$rows}. Keep uninterrupted horizontal and vertical bands of untouched pale paper between EVERY adjacent drawing. Reserve at least 12% blank margins inside each cell on all four edges, including ears, hair, tails, stems, lines and shading. Never cross a cell boundary, even with faint graphite marks. No overlapping drawings, montage, oversized hero study, staggered rows or extra illustrations. Do not merge, omit, repeat or span cells.";
+    if($s['count']>10)$gridInstructions.=" Each invisible cell is 512x512 pixels.";
     if(pt_is_ideas($s)){
-        return "Create ONE original {$w}x{$h} drawing-ideas contact sheet, EXACTLY {$cols} equal-width columns and {$rows} equal-height rows, in left-to-right top-to-bottom reading order. {$s['count']} cells. {$gridInstructions} Every drawing fits entirely inside its own cell with 10% blank padding. No text, labels, numbers, divider lines, borders, watermarks or overlaps. Very pale neutral ivory paper #EFEAE2, subtle texture, not yellow or sepia, neutral graphite. Distinct variations and viewpoints of the same theme, not consecutive copies of one pose. Most drawings are work in progress: visible light construction lines, incomplete outlines, selective hatching; the last cell is the most refined finished pencil drawing. Style: {$style}. Common subject: ".$p['subject'].". Drawing ideas in order: ".implode(' | ',$parts);
+        return "Create ONE original {$w}x{$h} drawing-ideas contact sheet, EXACTLY {$cols} equal-width columns and {$rows} equal-height rows, in left-to-right top-to-bottom reading order. {$s['count']} cells. {$gridInstructions} Every drawing fits entirely inside its own cell with at least 12% blank padding on every edge. No text, labels, numbers, divider lines, borders, watermarks or overlaps. Very pale neutral ivory paper #EFEAE2, subtle texture, not yellow or sepia, neutral graphite. Distinct variations and viewpoints of the same theme, not consecutive copies of one pose. Most drawings are work in progress: visible light construction lines, incomplete outlines, selective hatching; the last cell is the most refined finished pencil drawing. Style: {$style}. Common subject: ".$p['subject'].". Drawing ideas in order: ".implode(' | ',$parts);
     }
     return "Create ONE original {$w}x{$h} teaching contact sheet. EXACTLY {$cols} equal-width columns and {$rows} equal-height rows, in left-to-right top-to-bottom reading order. {$s['count']} cells. {$gridInstructions} Use very pale neutral ivory paper (near off-white, approximately #EFEAE2), subtle realistic fine-grain sketchbook texture, not yellow, golden, orange, brown, or strongly sepia. All marks are neutral gray graphite, not brown pencil. Keep the same light paper tone in every cell and no text, labels, numbers, arrows, dividers, borders, watermarks or decorative objects. {$animalLayout} Same subject, fixed viewpoint and pose, same silhouette and proportions throughout (except specifically requested technique variations). Each stage logically builds from the previous one, from the simplest forms to the finished drawing. No jumps, no duplicate stages, no overlapping cells. Style: {$style}. Common subject and pose: ".$p['subject'].". Stages: ".implode(' | ',$parts);
 }
@@ -167,24 +169,33 @@ function pt_cell_bounds(int $count,int $index): array {
     $y0=intdiv($row*$h,$rows);$y1=intdiv(($row+1)*$h,$rows);
     return ['x'=>$x0,'y'=>$y0,'width'=>$x1-$x0,'height'=>$y1-$y0];
 }
-function pt_split($sheet,array $job,string $revision): array {
+function pt_crops_ready(array $job): bool {
+    $steps=$job['artwork']['steps']??[];
+    return empty($job['artwork']['crop_error'])&&count($steps)===(int)$job['settings']['count']&&!in_array('',array_column($steps,'path'),true)
+        &&count(array_column($steps,'path'))===count($steps);
+}
+function pt_work_stage(array $job): string {
+    if(!$job['plan'])return 'plan';
+    if(empty($job['artwork']['sheet']))return 'art';
+    if(!pt_crops_ready($job))return 'crop';
+    return !empty($job['manifest']['cover_batch'])||empty($job['manifest']['pinterest_covers'])?'covers':'ready';
+}
+function pt_split($sheet,array $job,string $revision,?array $manual=null): array {
     $s=$job['settings'];$p=$job['plan'];[$cols,$rows,$w,$h]=pt_grid($s['count']);
     if(imagesx($sheet)!==$w||imagesy($sheet)!==$h)throw new DomainException('Unexpected contact sheet dimensions.');
     if(count($p['steps'])!==$s['count'])throw new DomainException('The tutorial plan has an unexpected number of steps.');
-    $drawings=[];
+    // Detect ALL usable boxes before creating or replacing any article images.
+    $layout=ptc_detect($sheet,$cols,$rows,$manual);$drawings=[];
     foreach($p['steps'] as $i=>$step){
-        $ink=0;$crop=imagecrop($sheet,pt_cell_bounds($s['count'],$i));
-        if(!$crop)throw new DomainException('Could not crop a step.');
-        try{
-            for($y=0;$y<imagesy($crop);$y+=4)for($x=0;$x<imagesx($crop);$x+=4){
-                $rgb=imagecolorat($crop,$x,$y);if((($rgb>>16)&255)<185&&(($rgb>>8)&255)<185&&($rgb&255)<185)$ink++;
-            }
-            if($ink<8)throw new DomainException('A tutorial panel is nearly blank. Regenerate the sheet or review the instructions.');
-            $step['path']=pc_save_jpeg($crop,$job['id'],'tutorial-'.$revision.'-step-'.$i);
-        }finally{imagedestroy($crop);}
-        $step['category']=$p['category'];$step['subcategory']=$p['subcategory'];$step['style']=(pt_is_ideas($s)?'Drawing ideas · ':'Drawing tutorial · ').$s['style'];$drawings[]=$step;
+        $crop=imagecrop($sheet,$layout['rects'][$i]);
+        if(!$crop)throw new DomainException('Could not crop a drawing.');
+        try{$step['path']=pc_save_jpeg($crop,$job['id'],'tutorial-'.$revision.'-step-'.$i);}
+        finally{imagedestroy($crop);}
+        $step['crop_bounds']=$layout['rects'][$i];
+        $step['category']=$p['category'];$step['subcategory']=$p['subcategory'];
+        $step['style']=(pt_is_ideas($s)?'Drawing ideas · ':'Drawing tutorial · ').$s['style'];$drawings[]=$step;
     }
-    return $drawings;
+    return ['steps'=>$drawings,'crop_guide'=>$layout['guide'],'crop_revision'=>$revision];
 }
 function pt_generate_art(array $job): void {
     if($job['post_id']||!$job['plan'])throw new DomainException('Complete the plan before creating artwork.');
@@ -196,11 +207,61 @@ function pt_generate_art(array $job): void {
     $rev=bin2hex(random_bytes(8));
     try{
         ptv_neutralize_sheet($sheet);
-        $steps=pt_split($sheet,$job,$rev);
+        // Save the generated reference first, so an imperfect grid never forces
+        // another paid generation. Existing usable artwork is kept on failure.
         $path=pc_save_jpeg($sheet,$job['id'],'tutorial-'.$rev.'-sheet');
+        $art=['revision'=>$rev,'sheet'=>$path,'steps'=>[],'crop_guide'=>ptc_default_guide($cols,$rows)];
+        try{$art=array_replace($art,pt_split($sheet,$job,$rev));}
+        catch(DomainException $ex){
+            if(pt_crops_ready($job))throw new DomainException('The new sheet could not be safely separated. Your previous artwork was kept. '.$ex->getMessage());
+            $art['crop_error']=$ex->getMessage();
+        }
     }finally{imagedestroy($sheet);}
-    // Never replace a previously usable sheet until every new step was saved successfully.
-    q('UPDATE pinterest_tutorials SET artwork_json=?,manifest_json=NULL WHERE id=?',[pc_json(['revision'=>$rev,'sheet'=>$path,'steps'=>$steps]),$job['id']]);
+    q('UPDATE pinterest_tutorials SET artwork_json=?,manifest_json=NULL WHERE id=?',[pc_json($art),$job['id']]);
+}
+// Replace only standalone image references, preserving custom alt text, body,
+// cover, destination URL, and all other article metadata.
+function pt_replace_crop_links(string $body,array $old,array $new): string {
+    if(count($old)!==count($new)||!$old)throw new DomainException('The original article drawing list is incomplete.');
+    $previous=array_column($old,'path');$current=array_column($new,'path');
+    if(count($previous)!==count($old)||count($current)!==count($new)||count(array_unique($previous))!==count($old))
+        throw new DomainException('Invalid original image paths.');
+    $map=array_combine($previous,$current);$found=[];
+    $lines=preg_split('/(\r\n|\r|\n)/',$body,-1,PREG_SPLIT_DELIM_CAPTURE);
+    foreach($lines as &$line){
+        $image=blog_inline_image($line);
+        if($image!==null&&isset($map[$image['path']])){
+            $oldPath=$image['path'];$found[$oldPath]=true;
+            $line=str_replace(']('.$oldPath.')',']('.$map[$oldPath].')',$line);
+        }
+    }unset($line);
+    if(count($found)!==count($previous))throw new DomainException('Some original drawings are no longer in the edited article. No article images were changed.');
+    return implode('',$lines);
+}
+function pt_recrop(array $job,?array $manual=null): void {
+    $art=$job['artwork'];if(empty($art['sheet'])||empty($job['plan']))throw new DomainException('No saved drawing sheet to recrop.');
+    $path=pc_local_path($art['sheet']);$sheet=is_file($path)?@imagecreatefromjpeg($path):false;
+    if(!$sheet)throw new DomainException('The original drawing sheet is missing or unreadable.');
+    $revision=bin2hex(random_bytes(8));
+    try{$result=pt_split($sheet,$job,$revision,$manual);}finally{imagedestroy($sheet);}
+    $next=array_replace($art,$result);unset($next['crop_error']);
+    // Keep the original sheet revision so an existing AI cover batch remains
+    // usable. Only the extracted drawing files receive new unique paths.
+    $db=db();$db->beginTransaction();
+    try{
+        if($job['post_id']){
+            $post=q('SELECT id,content FROM blog_posts WHERE id=? FOR UPDATE',[$job['post_id']])->fetch();
+            if(!$post)throw new DomainException('The linked article is missing.');
+            $body=pt_replace_crop_links($post['content'],$art['steps']??[],$next['steps']);
+            q('UPDATE blog_posts SET content=? WHERE id=?',[$body,$post['id']]);
+            if(drawing_library_ready())foreach($next['steps'] as $step){
+                $step['title']=$job['plan']['headline'].' – '.$step['title'];
+                drawing_library_insert($step['path'],$step,true);
+            }
+        }
+        q('UPDATE pinterest_tutorials SET artwork_json=? WHERE id=?',[pc_json($next),$job['id']]);
+        $db->commit();
+    }catch(Throwable $ex){if($db->inTransaction())$db->rollBack();throw $ex;}
 }
 function pt_title_svg(string $headline,string $color): string {
     $font='/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf';
@@ -281,7 +342,7 @@ function pt_default_order(string $primary,string $id,array $plan): array {
     return pt_select_designs($primary,$plan,$recent);
 }
 function pt_generate_covers(array $job,?string $primary=null,?bool $cta=null): void {
-    if($job['post_id']||empty($job['artwork']['steps']))throw new DomainException('Create the drawing sheet first.');
+    if($job['post_id']||!pt_crops_ready($job))throw new DomainException('Finish separating the drawing sheet first.');
     $primary=$primary??$job['settings']['primary']??'auto';
     if(!in_array($primary,array_merge(['auto'],array_keys(pt_designs())),true))throw new DomainException('Choose a valid cover design.');
     if(pt_ai_only_design($primary)||pt_is_ideas($job['settings']))throw new DomainException('Multi Formas and drawing idea collections require AI-designed covers.');
@@ -321,6 +382,7 @@ function pt_content(array $job,string $previews): string {
 }
 function pt_finish(array $job,string $primary,bool $reviewed): void {
     if($job['post_id'])return;
+    if(!pt_crops_ready($job))throw new DomainException('Finish separating the drawing sheet first.');
     if(!empty($job['manifest']['cover_batch']))throw new DomainException('Finish or replace the pending AI covers first.');
     if(!$reviewed)throw new DomainException('Review the sheet and the individual steps before creating the draft.');
     $pins=$job['manifest']['pinterest_covers']??[];if(count($pins)!==3)throw new DomainException('Compose the three covers first.');
@@ -344,7 +406,8 @@ function pt_finish(array $job,string $primary,bool $reviewed): void {
 function pt_state(array $job): array {
     $post=pc_post($job);if($post)$post['url']=site_url(post_url($post));
     $batch=$job['manifest']['cover_batch']??null;
-    return ['id'=>$job['id'],'settings'=>$job['settings'],'planned'=>!empty($job['plan']),'plan'=>$job['plan'],'artwork'=>$job['artwork'],
+    [$cols,$rows]=pt_grid((int)$job['settings']['count']);
+    return ['stage'=>pt_work_stage($job),'crop_grid'=>['columns'=>$cols,'rows'=>$rows,'guide'=>$job['artwork']['crop_guide']??ptc_default_guide($cols,$rows)],'id'=>$job['id'],'settings'=>$job['settings'],'planned'=>!empty($job['plan']),'plan'=>$job['plan'],'artwork'=>$job['artwork'],
         'covers'=>$job['manifest']['pinterest_covers']??[],'cover_batch'=>$batch?['done'=>count($batch['pins']),'settings'=>$batch['settings']]:null,'post'=>$post];
 }
 function pt_save(array $job,array $in,bool $publish): void {

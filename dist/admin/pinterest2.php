@@ -16,10 +16,11 @@ try {
                 if($action==='next'){
                     if($job['post_id'])return $job;
                     pt_assert_ready();
-                    $stage=!$job['plan']?'plan':(!$job['artwork']?'art':(!empty($job['manifest']['cover_batch'])||empty($job['manifest']['pinterest_covers'])?'covers':'ready'));
+                    $stage=pt_work_stage($job);
                     if(($_POST['stage']??'')!==$stage)throw new DomainException('The tutorial has changed. Load its saved progress first.');
                     if($stage==='plan')q('UPDATE pinterest_tutorials SET plan_json=? WHERE id=?',[pc_json(pt_plan($job['settings'])),$id]);
                     elseif($stage==='art')pt_generate_art($job);
+                    elseif($stage==='crop')throw new DomainException('Use Fix crops or adjust the crop lines. No new image request is needed.');
                     elseif($stage==='covers'){
                         if(!empty($job['manifest']['cover_batch'])||($job['settings']['cover_mode']??'local')==='ai')
                             pta_generate_next($job,(int)($_POST['cover_index']??-1));
@@ -28,6 +29,15 @@ try {
                 }elseif($action==='regenerate'){
                     pt_assert_ready();if(($_POST['revision']??'')!==($job['artwork']['revision']??null))throw new DomainException('Reload the current tutorial before regenerating.');
                     pt_generate_art($job);
+                }elseif($action==='recrop'){
+                    if(($_POST['revision']??'')!==($job['artwork']['revision']??null)||
+                        ($_POST['crop_revision']??'')!==($job['artwork']['crop_revision']??''))throw new DomainException('Reload the current tutorial before recropping.');
+                    $manual=null;
+                    if(isset($_POST['guide'])){
+                        $manual=json_decode((string)$_POST['guide'],true);
+                        if(!is_array($manual))throw new DomainException('Invalid manual crop divisions.');
+                    }
+                    pt_recrop($job,$manual);
                 }elseif($action==='recompose'){
                     if($job['post_id'])throw new DomainException('The article already exists. Its covers are preserved.');
                     // Reuse the existing illustrations; no AI call and no change to article data.
@@ -54,7 +64,7 @@ try {
     page_start('Pinterest 2 · Drawing tutorials');
 ?>
 <link rel="stylesheet" href="/admin/pinterest-collections.css?v=6">
-<link rel="stylesheet" href="/admin/pinterest2.css?v=8">
+<link rel="stylesheet" href="/admin/pinterest2.css?v=9">
 <nav class="sa-nav">
   <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a href="/admin/pinterest.php">Pinterest</a><a class="active" aria-current="page" href="/admin/pinterest2.php">Pinterest 2</a>
 </nav>
@@ -111,6 +121,17 @@ try {
   <section class="sa-card" id="pt-art" hidden>
     <h2 id="pt-art-title">Illustrated steps</h2><p class="pc-muted" id="pt-art-hint">Check that the subject and pose stay consistent and that all the panels contain the intended stages.</p>
     <a id="pt-sheet-link" target="_blank" rel="noopener"><img id="pt-sheet" alt="Complete generated drawing reference"></a>
+    <div class="pc-actions">
+      <button id="pt-recrop" class="sa-button secondary" type="button">Fix image crops · no AI</button>
+      <button id="pt-manual-crop" class="sa-button secondary" type="button" aria-expanded="false">Adjust crop lines</button>
+    </div>
+    <p class="pc-muted" id="pt-crop-note">Automatically find the real paper gaps between the drawings. The original sheet is preserved.</p>
+    <div id="pt-crop-editor" hidden>
+      <div class="pt-crop-preview"><img id="pt-crop-img" alt="Original sheet with crop division preview"><div id="pt-crop-lines" aria-hidden="true"></div></div>
+      <p class="pc-muted">Adjust the orange divisions to sit entirely in the empty space. Each row can have different column positions. Values are percentages of the full sheet.</p>
+      <div id="pt-crop-inputs"></div>
+      <button class="sa-button" type="button" id="pt-apply-crops">Apply adjusted crops · no AI</button>
+    </div>
     <div class="pc-drawings" id="pt-steps"></div>
   </section>
   <section class="sa-card" id="pt-cover-review" hidden>
@@ -149,7 +170,7 @@ try {
   </section>
 </div>
 </div>
-<script src="/admin/pinterest2.js?v=7" defer></script>
+<script src="/admin/pinterest2.js?v=8" defer></script>
 <?php page_end();
 }catch(Throwable $ex){log_failure($ex);http_response_code(500);page_start('Drawing tutorial studio');echo '<h1>Unable to open drawing tutorials</h1><p>Check the application log and server setup.</p>';page_end();}
 

@@ -20,6 +20,17 @@ $sheet='/uploads/blog/'.str_repeat('a',32).'.jpg';$preview='/uploads/blog/'.str_
 $job=['settings'=>$s,'plan'=>$plan,'artwork'=>['steps'=>$steps,'sheet'=>$sheet]];
 $body=pt_content($job,$preview);$images=blog_content_images($body);
 pt_test(count($images)===8&&isset($images[$sheet],$images[$preview]),'Article includes each step, complete reference and alternate covers');
+$newSteps=$steps;
+foreach($newSteps as $i=>&$step)$step['path']='/uploads/blog/'.str_pad((string)($i+100),32,'0',STR_PAD_LEFT).'.jpg';
+unset($step);
+$repaired=pt_replace_crop_links($body,$steps,$newSteps);
+$repairedImages=blog_content_images($repaired);
+pt_test(count($repairedImages)===8&&isset($repairedImages[$sheet],$repairedImages[$preview]),'Repair retains original sheet and cover preview');
+foreach($newSteps as $i=>$step)pt_test(isset($repairedImages[$step['path']])&&!isset($repairedImages[$steps[$i]['path']])&&$repairedImages[$step['path']]['alt']===$images[$steps[$i]['path']]['alt'],'Replace only drawing path and keep alt text');
+pt_test(pt_replace_crop_links($repaired,$newSteps,$steps)===$body,'Repair preserves article text exactly');
+$pending=$job;$pending['artwork']['steps']=[];$pending['artwork']['crop_error']='Review divisions';
+pt_test(pt_work_stage($pending)==='crop'&&!pt_crops_ready($pending),'Incomplete crops stop cover generation');
+
 foreach($images as $image)pt_test(!$image['download'],'Tutorial images do not use coloring page download buttons');
 pt_test(str_contains(pt_image_prompt($job),'EXACTLY 2 equal-width columns and 3 equal-height rows'),'Ordered image prompt');
 pt_test(count(pt_designs())===9,'Nine cover templates');
