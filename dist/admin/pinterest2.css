@@ -81,3 +81,8 @@
 .pt-cover-engine-actions{display:flex;flex-wrap:wrap;gap:8px;width:100%}
 .pt-cover-engine-actions button{flex:1;min-width:160px}
 #pt-ai-cover-hint{width:100%;display:block}
+
+/* Multi Formas: actual brand example, large finished rose and loose studies below. */
+.pt-wire.multi-formas{background:#efeae2 url("/assets/drawing-ideas/rose/cover.webp") center/100% 100% no-repeat}
+.pt-wire.multi-formas i,.pt-wire.multi-formas b{display:none}
+.pt-wire.multi-formas em{bottom:6%;left:12%;width:76%;height:6%;opacity:.95}

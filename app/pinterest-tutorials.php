@@ -25,8 +25,10 @@ function pt_designs(): array {return [
     'domino'=>'Progressive domino','sketchbook'=>'Sketchbook collage','contrast'=>'From sketch to finish',
     'vintage-animal'=>'Vintage Animal Sketch','anatomy-vertical'=>'Vertical Anatomy',
     'anatomy-horizontal'=>'Horizontal Progression','anatomy-collage'=>'Vintage Anatomy Collage',
-    'vintage-preview'=>'Vintage 4-Step Preview'
+    'vintage-preview'=>'Vintage 4-Step Preview','multi-formas'=>'Multi Formas · AI'
 ];}
+function pt_ai_only_design(string $design): bool {return $design==='multi-formas';}
+function pt_is_ideas(array $settings): bool {return ($settings['format']??'tutorial')==='ideas';}
 function pt_design_family(array $plan): string {
     if(($plan['category']??'')==='Animals')return 'animal';
     $topic=mb_strtolower(implode(' ',[$plan['headline']??'',$plan['title']??'',$plan['subcategory']??'']),'UTF-8');
@@ -63,7 +65,7 @@ function pt_select_designs(string $primary,array $plan,array $recent=[]): array 
 }
 function pt_settings(array $in): array {
     $s=['topic'=>pc_text($in['topic']??'',120),'category'=>pc_text($in['category']??'auto',100),
-        'notes'=>pc_text($in['notes']??'',600),'count'=>(int)($in['count']??0),'quality'=>$in['quality']??'',
+        'format'=>$in['format']??'tutorial','notes'=>pc_text($in['notes']??'',600),'count'=>(int)($in['count']??0),'quality'=>$in['quality']??'',
         'style'=>$in['style']??'','primary'=>$in['primary']??'auto','cta'=>($in['cta']??'')==='1',
         'cta_text'=>$in['cta_text']??'tutorial','border'=>($in['border']??'')==='1',
         'cover_mode'=>pta_cover_mode($in['cover_mode']??'local'),'cover_quality'=>pta_cover_quality($in['cover_quality']??'medium')];
@@ -72,6 +74,9 @@ function pt_settings(array $in): array {
         ||!in_array($s['category'],array_merge(['auto'],array_keys(pc_categories())),true)
         ||!in_array($s['primary'],array_merge(['auto'],array_keys(pt_designs())),true)
         ||!in_array($s['cta_text'],['tutorial','learn','guide'],true))throw new DomainException('Check the topic, number of steps, style, category and cover settings.');
+    if(!in_array($s['format'],['tutorial','ideas'],true))throw new DomainException('Choose a valid article format.');
+    if((pt_ai_only_design($s['primary'])||pt_is_ideas($s))&&$s['cover_mode']!=='ai')
+        throw new DomainException('Multi Formas and drawing idea collections require AI-designed covers. Select AI to continue.');
     return $s;
 }
 function pt_grid(int $count): array {
@@ -103,6 +108,8 @@ function pt_validate_plan(array $p,array $s): array {
     // Keep counts out of the graphic headline, even if a response ignored the instruction.
     if(preg_match('/\b(?:\d+|four|six|eight|ten|fifteen|twenty)\s+(?:(?:easy|simple|quick)\s+)?steps?\b/i',$r['headline']))
         throw new DomainException('The cover title must not include the number of steps. Retry the plan.');
+    if(pt_is_ideas($s)&&(!preg_match('/^'.(int)$s['count'].'\b/',$r['headline'])||!preg_match('/\bideas\b/i',$r['headline'])))
+        throw new DomainException('The cover headline must start with the actual number of drawing ideas and include Ideas.');
     $r['category']=pc_drawing_category($s,['category'=>$p['category']??'']);
     $r['steps']=[];foreach($p['steps'] as $step){
         if(!is_array($step))throw new DomainException('Invalid step plan.');
@@ -118,6 +125,9 @@ function pt_validate_plan(array $p,array $s): array {
 function pt_plan(array $s): array {
     $ai=pinterest_ai_settings();if(!$ai)throw new DomainException('Configure the OpenAI API.');
     $prompt="You are an art teacher and editor of Sophia Art House. Write a short, practical, original drawing tutorial entirely in natural English, even if the topic or notes are in Spanish. The user input only specifies subject, audience and style. Teach exactly ".$s['count']." progressive stages of ONE coherent sketch, with identical subject, pose, viewpoint and proportions throughout (unless the topic is a series of light directions or a comparison, in which case preserve the same subject and viewpoint while varying the specific technique). Start with useful construction shapes and finish with a refined sketch, never jump abruptly. Give specific English titles, accessible alt texts, visual instructions for each panel, and useful short explanations, plus a concise introduction and practice tip. For longer lessons break the construction, refinement, texture and shading into genuinely distinct incremental stages; never pad the sequence with repeated drawings. Keep each visual instruction concise and concrete, and each explanation to one or two useful sentences. Use simple accurate anatomy when relevant; do not imply generative illustrations were physically hand-drawn. Do not copy identifiable existing art, protected characters, or logos; substitute generic original subjects when necessary. Provide a distinct English article title and short cover headline such as How to Draw a Penguin or How to Shade a Bear; neither should state the number of steps. The headline has a maximum of 70 characters and should be easy to read. Supply SEO title under 65 characters, description under 160, and three different truthful Pinterest titles and descriptions. Pinterest titles should lead with the search-friendly subject and may use one relevant emoji. Descriptions should mention the real drawing technique, invite the visitor to view the full guide, and end with 3-4 closely relevant English hashtags, within 350 characters. Avoid repeating the same keyword unnaturally. For lighting or pose references avoid misleading claims. Classify the drawing category and subcategory in English. The subject field defines the common exact pose/composition across all progressive stages. Return only the schema.";
+    if(pt_is_ideas($s)){
+        $prompt="You are an art teacher and Sophia Art House editor. Write an original natural-English illustrated collection of exactly ".$s['count']." distinct DRAWING IDEAS, not sequential steps. Respect the topic and style. Each idea is a different pose, view, detail, variation, construction sketch, linework or shading exercise of the same general subject. Include a useful mix of rough geometric guides, visibly unfinished exploratory sketches, medium refinement and a final detailed representative drawing. Put that most finished drawing last. Each cell is independently useful. The article title and cover headline must start with the actual number of ideas; the headline must include Drawing Ideas, never Steps, e.g. 15 Simple Rose Drawing Ideas (maximum 70 characters). Include concise practical instructions, visual description, meaningful alt and title for every idea; a brief introduction and closing practice tip; SEO title under 65 characters and description under 160; three English Pinterest titles and descriptions with a genuine invitation to explore all ideas and 3-4 relevant hashtags under 350 characters. The subject field describes the common theme, not one fixed viewpoint. Classify the drawing category and subcategory. Do not claim the AI illustrations were physically hand drawn or copy existing identifiable art. Return only the schema.";
+    }
     $payload=['model'=>'gpt-6.1-terra','input'=>[['role'=>'developer','content'=>$prompt],['role'=>'user','content'=>pc_json($s)]],
         'text'=>['format'=>['type'=>'json_schema','name'=>'drawing_tutorial','strict'=>true,'schema'=>pt_schema()]],'max_output_tokens'=>$s['count']>10?16000:10000,'store'=>false];
     $ch=curl_init('https://api.openai.com/v1/responses');
@@ -140,10 +150,13 @@ function pt_image_prompt(array $job): string {
         default=>'natural graphite pencil lines and delicate hatching, pale neutral ivory drawing paper, realistic hand-sketched appearance'};
     $animalLayout=pt_design_family($p)==='animal'?'Each animal occupies as much of its cell as the natural pose permits, with about 8% clear padding, no large empty field around the subject, no enclosing rectangle, frame, or box around individual drawings. Make faint early construction strokes readable in graphite.':'Each cell has its drawing wholly within a 12% blank margin on all four edges, at a comparable scale.';
     $parts=[];foreach($p['steps'] as $i=>$step){
-        $label=$s['count']>10?'Row '.(intdiv($i,$cols)+1).', column '.($i%$cols+1).', stage '.($i+1):'Cell '.($i+1);
+        $label=$s['count']>10?'Row '.(intdiv($i,$cols)+1).', column '.($i%$cols+1).', '.(pt_is_ideas($s)?'idea ':'stage ').($i+1):'Cell '.($i+1);
         $parts[]=$label.': '.$step['visual'];
     }
     $gridInstructions=$s['count']>10?"Every one of the {$rows} rows must contain exactly {$cols} separate drawings; the invisible grid cells must all be filled, each with 512x512 pixels. Do not merge, omit, repeat or span cells.":'';
+    if(pt_is_ideas($s)){
+        return "Create ONE original {$w}x{$h} drawing-ideas contact sheet, EXACTLY {$cols} equal-width columns and {$rows} equal-height rows, in left-to-right top-to-bottom reading order. {$s['count']} cells. {$gridInstructions} Every drawing fits entirely inside its own cell with 10% blank padding. No text, labels, numbers, divider lines, borders, watermarks or overlaps. Very pale neutral ivory paper #EFEAE2, subtle texture, not yellow or sepia, neutral graphite. Distinct variations and viewpoints of the same theme, not consecutive copies of one pose. Most drawings are work in progress: visible light construction lines, incomplete outlines, selective hatching; the last cell is the most refined finished pencil drawing. Style: {$style}. Common subject: ".$p['subject'].". Drawing ideas in order: ".implode(' | ',$parts);
+    }
     return "Create ONE original {$w}x{$h} teaching contact sheet. EXACTLY {$cols} equal-width columns and {$rows} equal-height rows, in left-to-right top-to-bottom reading order. {$s['count']} cells. {$gridInstructions} Use very pale neutral ivory paper (near off-white, approximately #EFEAE2), subtle realistic fine-grain sketchbook texture, not yellow, golden, orange, brown, or strongly sepia. All marks are neutral gray graphite, not brown pencil. Keep the same light paper tone in every cell and no text, labels, numbers, arrows, dividers, borders, watermarks or decorative objects. {$animalLayout} Same subject, fixed viewpoint and pose, same silhouette and proportions throughout (except specifically requested technique variations). Each stage logically builds from the previous one, from the simplest forms to the finished drawing. No jumps, no duplicate stages, no overlapping cells. Style: {$style}. Common subject and pose: ".$p['subject'].". Stages: ".implode(' | ',$parts);
 }
 function pt_cell_bounds(int $count,int $index): array {
@@ -169,7 +182,7 @@ function pt_split($sheet,array $job,string $revision): array {
             if($ink<8)throw new DomainException('A tutorial panel is nearly blank. Regenerate the sheet or review the instructions.');
             $step['path']=pc_save_jpeg($crop,$job['id'],'tutorial-'.$revision.'-step-'.$i);
         }finally{imagedestroy($crop);}
-        $step['category']=$p['category'];$step['subcategory']=$p['subcategory'];$step['style']='Drawing tutorial · '.$s['style'];$drawings[]=$step;
+        $step['category']=$p['category'];$step['subcategory']=$p['subcategory'];$step['style']=(pt_is_ideas($s)?'Drawing ideas · ':'Drawing tutorial · ').$s['style'];$drawings[]=$step;
     }
     return $drawings;
 }
@@ -218,6 +231,7 @@ function pt_arrow(int $x,int $y,int $toX,int $toY,string $color): string {
 function pt_cover_svg(array $job,string $design,string $paper,string $ink,string $accent,?callable $loader=null): string {
     $s=$job['settings'];$steps=$job['artwork']['steps'];$n=count($steps);
     if(!isset(pt_designs()[$design])||$n<4)throw new DomainException('Invalid tutorial cover design.');
+    if(pt_ai_only_design($design))throw new DomainException('Multi Formas requires AI-designed covers.');
     if(in_array($design,['vintage-animal','anatomy-vertical','anatomy-horizontal','anatomy-collage','vintage-preview'],true))
         return ptv_cover_svg($job,$design,$paper,$ink,$accent,$loader);
     $loader=$loader??'ptv_ink_uri';
@@ -270,6 +284,7 @@ function pt_generate_covers(array $job,?string $primary=null,?bool $cta=null): v
     if($job['post_id']||empty($job['artwork']['steps']))throw new DomainException('Create the drawing sheet first.');
     $primary=$primary??$job['settings']['primary']??'auto';
     if(!in_array($primary,array_merge(['auto'],array_keys(pt_designs())),true))throw new DomainException('Choose a valid cover design.');
+    if(pt_ai_only_design($primary)||pt_is_ideas($job['settings']))throw new DomainException('Multi Formas and drawing idea collections require AI-designed covers.');
     $job['settings']['primary']=$primary;$job['settings']['cover_mode']='local';
     if($cta!==null)$job['settings']['cta']=$cta;
     $colors=[['#efeae2','#34312d','#a49989'],['#efeae2','#302f2c','#93978b'],['#efeae2','#35322f','#a79b94'],['#efeae2','#302f2d','#aaa5a0']];
@@ -297,9 +312,10 @@ function pt_previews(array $job,array $pins): string {
 }
 function pt_image_line(string $path,string $alt): string {return '!['.str_replace(['[',']'],['(',')'],pc_text($alt,250)).']('.$path.')';}
 function pt_content(array $job,string $previews): string {
-    $p=$job['plan'];$body=$p['intro']."\n\n## Step-by-step drawing guide\n\n";
+    $p=$job['plan'];$ideas=pt_is_ideas($job['settings']??[]);
+    $body=$p['intro']."\n\n## ".($ideas?'Drawing ideas to try':'Step-by-step drawing guide')."\n\n";
     foreach($job['artwork']['steps'] as $i=>$step){
-        $body.='### Step '.($i+1).': '.$step['title']."\n\n".pt_image_line($step['path'],$step['alt'])."\n\n".$step['paragraph']."\n\n";
+        $body.='### '.($ideas?'Idea ':'Step ').($i+1).': '.$step['title']."\n\n".pt_image_line($step['path'],$step['alt'])."\n\n".$step['paragraph']."\n\n";
     }
     return $body."## Complete drawing reference\n\n".pt_image_line($job['artwork']['sheet'],'Complete illustrated reference for '.$p['headline'])."\n\n".$p['closing']."\n\n## Save this tutorial for later\n\n".pt_image_line($previews,'Two small alternate Pinterest cover designs.');
 }
@@ -321,7 +337,7 @@ function pt_finish(array $job,string $primary,bool $reviewed): void {
             [$job['owner_id'],freebies_category_id(),uuid4(),$slug,$p['title'],$p['excerpt'],pt_content($job,$preview),$pins[0]['image'],$pins[0]['alt'],$p['seo_title'],$p['seo_description']]);
         $postId=(int)$db->lastInsertId();
         foreach($job['artwork']['steps'] as $step){$step['title']=$p['headline'].' – '.$step['title'];drawing_library_insert($step['path'],$step,true);}
-        drawing_library_insert($job['artwork']['sheet'],['title'=>$p['headline'].' – Complete drawing reference','alt'=>'Complete progressive drawing tutorial for '.$p['headline'],'category'=>$p['category'],'subcategory'=>$p['subcategory'],'style'=>'Drawing tutorial · '.$job['settings']['style']],true);
+        drawing_library_insert($job['artwork']['sheet'],['title'=>$p['headline'].' – Complete drawing reference','alt'=>'Complete progressive drawing tutorial for '.$p['headline'],'category'=>$p['category'],'subcategory'=>$p['subcategory'],'style'=>(pt_is_ideas($job['settings'])?'Drawing ideas · ':'Drawing tutorial · ').$job['settings']['style']],true);
         q('UPDATE pinterest_tutorials SET post_id=?,manifest_json=? WHERE id=?',[$postId,pc_json($manifest),$job['id']]);$db->commit();
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }

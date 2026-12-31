@@ -9,7 +9,7 @@
   function setBusy(value){
     running=value;start.disabled=value||!canGenerate;$('pt-load').disabled=value;
     for(const b of ['pt-resume','pt-retry','pt-recompose','pt-recompose-ai','pt-finish','pt-save','pt-publish'])$(b).disabled=value;
-    history.disabled=value;
+    history.disabled=value;recomposeMode();
   }
   function preview(){
     const c=form.elements.cta.checked,b=form.elements.border.checked;
@@ -19,13 +19,32 @@
     layouts.classList.toggle('no-cta',!c);layouts.classList.toggle('has-border',b);
     el.firstElementChild.textContent={tutorial:'View full tutorial →',learn:'Learn to draw →',guide:'See the full guide →'}[form.elements.cta_text.value];
     form.elements.cta_text.disabled=!c;
+    const requiresAI=form.elements.primary.value==='multi-formas'||form.elements.format.value==='ideas';
+    const local=form.querySelector('input[name="cover_mode"][value="local"]');
+    const aiOption=form.querySelector('input[name="cover_mode"][value="ai"]');
+    if(requiresAI)aiOption.checked=true;
+    local.disabled=requiresAI;
     const ai=form.elements.cover_mode.value==='ai';
     form.elements.cover_quality.disabled=!ai;
     const count=Number(form.elements.count.value);
-    const note=count>10?' '+count+' steps use a larger illustration sheet (512 × 512 px per step); this may cost more than a shorter lesson. Cover size is unchanged.':'';
+    const note=count>10?' '+count+' illustrations use a larger illustration sheet (512 × 512 px per step); this may cost more than a shorter lesson. Cover size is unchanged.':'';
     $('pt-request-summary').textContent=(ai?'1 text request + 1 illustration sheet request + 3 AI cover requests (4 image requests total).':'1 text request + 1 illustration sheet request. Three covers composed locally.')+note;
   }
-  form.addEventListener('input',preview);preview();
+  form.addEventListener('input',event=>{
+    if(event.target.name==='primary'&&event.target.value==='multi-formas')form.elements.cta.checked=false;
+    if(event.target.name==='format'&&event.target.value==='ideas'){
+      form.querySelector('input[name="primary"][value="multi-formas"]').checked=true;form.elements.cta.checked=false;
+    }
+    preview();
+  });preview();
+  function recomposeMode(){
+    const aiOnly=$('pt-recompose-style').value==='multi-formas'||job?.settings.format==='ideas';
+    $('pt-recompose').disabled=running||aiOnly;
+  }
+  $('pt-recompose-style').addEventListener('change',()=>{
+    if($('pt-recompose-style').value==='multi-formas')$('pt-recompose-cta').checked=false;
+    recomposeMode();
+  });
   async function request(action,id,fields={}){
     const body=new FormData();for(const [key,value] of Object.entries({csrf,action,id,...fields}))body.set(key,value);
     const response=await fetch('/admin/pinterest2.php',{method:'POST',body,credentials:'same-origin',cache:'no-store'});
@@ -47,16 +66,19 @@
     $('pt-art').hidden=!art;$('pt-cover-review').hidden=!art;$('pt-review').hidden=!post;
     if(job.planned){$('pt-plan-title').textContent=job.plan.title;$('pt-plan-excerpt').textContent=job.plan.excerpt;}
     if(art){
+      const ideas=job.settings.format==='ideas';
+      $('pt-art-title').textContent=ideas?'Illustrated drawing ideas':'Illustrated steps';
+      $('pt-art-hint').textContent=ideas?'Check that each study shows a distinct idea, with clear construction sketches and a finished example.':'Check that the subject and pose stay consistent and that all the panels contain the intended stages.';
       $('pt-sheet').src=job.artwork.sheet;$('pt-sheet-link').href=job.artwork.sheet;
       $('pt-steps').replaceChildren();
       job.artwork.steps.forEach((step,i)=>{const card=node('div',undefined,'pc-drawing'),a=node('a');a.href=step.path;a.target='_blank';a.rel='noopener';
-        a.append(image(step.path,step.alt));card.append(a,node('strong','Step '+(i+1)+': '+step.title),node('small',step.paragraph));$('pt-steps').append(card);});
+        a.append(image(step.path,step.alt));card.append(a,node('strong',(job.settings.format==='ideas'?'Idea ':'Step ')+(i+1)+': '+step.title),node('small',step.paragraph));$('pt-steps').append(card);});
     }
     if(art){
       const options=batch?.settings||job.settings;
       $('pt-recompose-style').value=options.primary||'auto';
       $('pt-recompose-cta').checked=!!options.cta;
-      $('pt-recompose-quality').value=options.cover_quality||'medium';
+      $('pt-recompose-quality').value=options.cover_quality||'medium';recomposeMode();
       $('pt-recompose-ai').hidden=!!batch;
       $('pt-ai-cover-hint').textContent=batch?'AI covers saved: '+batch.done+' / 3. Continue generation to finish the remaining covers, or switch to local covers.':'AI covers reuse the saved drawing sheet. Three additional image requests; review AI lettering and drawings before publishing.';
       $('pt-covers').replaceChildren();
@@ -106,6 +128,7 @@
   $('pt-recompose').addEventListener('click',()=>{
     if(!job||job.post||!job.artwork.sheet)return;
     const primary=$('pt-recompose-style').value;
+    if(primary==='multi-formas'||job.settings.format==='ideas'){status('Choose Generate 3 covers with AI for this design.',true);return;}
     run(async()=>{status('Recomposing covers locally — no AI request…');job=await request('recompose',job.id,{primary,cta:$('pt-recompose-cta').checked?'1':'0'});render();status('Three new covers ready. Review them and choose the main cover.');});
   });
   $('pt-recompose-ai').addEventListener('click',()=>{

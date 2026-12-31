@@ -22,7 +22,7 @@ $body=pt_content($job,$preview);$images=blog_content_images($body);
 pt_test(count($images)===8&&isset($images[$sheet],$images[$preview]),'Article includes each step, complete reference and alternate covers');
 foreach($images as $image)pt_test(!$image['download'],'Tutorial images do not use coloring page download buttons');
 pt_test(str_contains(pt_image_prompt($job),'EXACTLY 2 equal-width columns and 3 equal-height rows'),'Ordered image prompt');
-pt_test(count(pt_designs())===8,'Eight original cover templates');
+pt_test(count(pt_designs())===9,'Nine cover templates');
 // Longer tutorials have a real 512x512 cell per stage, not fewer or smaller steps.
 foreach([15=>[3,5,1536,2560],20=>[4,5,2048,2560]] as $count=>$expected){
     $longSettings=pt_settings(array_replace($s,['count'=>$count]));
@@ -47,6 +47,12 @@ foreach([15=>[3,5,1536,2560],20=>[4,5,2048,2560]] as $count=>$expected){
     $samples=ptv_samples($count,6,true);
     pt_test(count($samples)===6&&$samples[0]===0&&$samples[5]===$count-1,'Six true previews '.$count);
 }
+$ideasSettings=pt_settings(['topic'=>'Rose ideas','category'=>'Plants','count'=>6,'quality'=>'high','style'=>'pencil','primary'=>'multi-formas','format'=>'ideas','cover_mode'=>'ai']);
+$ideasPlan=array_replace($p,['headline'=>'6 Simple Rose Drawing Ideas','title'=>'6 Simple Rose Drawing Ideas','category'=>'Plants','subject'=>'Rose sketches']);
+$ideasPlan=pt_validate_plan($ideasPlan,$ideasSettings);
+$ideasJob=array_replace($job,['settings'=>$ideasSettings,'plan'=>$ideasPlan]);
+pt_test(str_contains(pt_image_prompt($ideasJob),'Distinct variations and viewpoints')&&str_contains(pt_content($ideasJob,$preview),'### Idea 1:'),'Independent drawing ideas');
+try{pt_validate_plan(array_replace($ideasPlan,['headline'=>'15 Simple Rose Drawing Ideas']),$ideasSettings);throw new RuntimeException('Incorrect idea count accepted');}catch(DomainException $e){}
 if(function_exists('imagecreatetruecolor')){
     foreach([[1024,1536],[1536,1024],[1024,1024],[1536,2560],[2048,2560]] as [$w,$h]){
         $im=imagecreatetruecolor($w,$h);if($w===2048&&$h===2560){imagefill($im,0,0,imagecolorallocate($im,239,234,227));ptv_neutralize_sheet($im);}

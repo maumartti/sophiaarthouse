@@ -54,7 +54,7 @@ try {
     page_start('Pinterest 2 · Drawing tutorials');
 ?>
 <link rel="stylesheet" href="/admin/pinterest-collections.css?v=6">
-<link rel="stylesheet" href="/admin/pinterest2.css?v=7">
+<link rel="stylesheet" href="/admin/pinterest2.css?v=8">
 <nav class="sa-nav">
   <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a href="/admin/pinterest.php">Pinterest</a><a class="active" aria-current="page" href="/admin/pinterest2.php">Pinterest 2</a>
 </nav>
@@ -69,6 +69,7 @@ try {
     <div class="pc-two">
       <label class="sa-field">Drawing category<select name="category"><option value="auto">Automatic</option><?php foreach(pc_categories() as $value=>$label): ?><option value="<?=e($value)?>"><?=e($label)?></option><?php endforeach; ?></select></label>
       <label class="sa-field">Drawing style<select name="style"><option value="pencil">Graphite pencil</option><option value="technical">Technical anatomy / construction</option><option value="simple">Easy beginner sketch</option><option value="shading">Light and shadow studies</option></select></label>
+      <label class="sa-field">Article format<select name="format"><option value="tutorial">Step-by-step tutorial</option><option value="ideas">Drawing ideas / varied studies</option></select></label>
       <label class="sa-field">Number of illustrations<select name="count"><option>4</option><option selected>6</option><option>8</option><option>10</option><option>15</option><option>20</option></select></label>
       <label class="sa-field">Image quality<select name="quality"><option value="low">Low · faster</option><option value="medium">Medium · balanced</option><option value="high" selected>High · recommended</option></select></label>
     </div>
@@ -81,7 +82,7 @@ try {
         <label class="pt-auto-choice"><input type="radio" name="cover_mode" value="ai"><span><strong>AI-designed covers</strong><small>Three individually designed, vintage paper-style pins using the original illustration sheet as a reference. Three extra image requests.</small></span></label>
       </div>
       <label class="sa-field">AI cover quality<select name="cover_quality" disabled><option value="low">Low · lowest cost</option><option value="medium" selected>Medium · recommended</option><option value="high">High · more detail, higher cost</option></select><small>Fixed portrait 2:3 size; final JPEG 1000 × 1500 px.</small></label>
-      <p class="pc-muted">Pick the layout for the first cover. The other two use different designs.</p>
+      <p class="pc-muted">Pick the layout for the first cover. The other two use different designs. Multi Formas uses AI to put one finished drawing above loose, unfinished studies.</p>
       <div role="radiogroup" aria-label="Preferred main cover">
         <label class="pt-auto-choice"><input type="radio" name="primary" value="auto" checked><span><strong>Automatic · match the subject</strong><small>Or select a design below as the first cover.</small></span></label>
         <div class="pt-layout-examples">
@@ -108,7 +109,7 @@ try {
     <div id="pt-plan" hidden><h3 id="pt-plan-title"></h3><p id="pt-plan-excerpt"></p></div>
   </section>
   <section class="sa-card" id="pt-art" hidden>
-    <h2>Illustrated steps</h2><p class="pc-muted">Check that the subject and pose stay consistent and that all the panels contain the intended stages.</p>
+    <h2 id="pt-art-title">Illustrated steps</h2><p class="pc-muted" id="pt-art-hint">Check that the subject and pose stay consistent and that all the panels contain the intended stages.</p>
     <a id="pt-sheet-link" target="_blank" rel="noopener"><img id="pt-sheet" alt="Complete generated drawing reference"></a>
     <div class="pc-drawings" id="pt-steps"></div>
   </section>
@@ -148,7 +149,7 @@ try {
   </section>
 </div>
 </div>
-<script src="/admin/pinterest2.js?v=6" defer></script>
+<script src="/admin/pinterest2.js?v=7" defer></script>
 <?php page_end();
 }catch(Throwable $ex){log_failure($ex);http_response_code(500);page_start('Drawing tutorial studio');echo '<h1>Unable to open drawing tutorials</h1><p>Check the application log and server setup.</p>';page_end();}
 

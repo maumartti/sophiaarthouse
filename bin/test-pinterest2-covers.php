@@ -4,7 +4,7 @@ require_once dirname(__DIR__).'/app/pinterest-tutorials.php';
 function ptv_check(bool $ok,string $label): void {
     if(!$ok)throw new RuntimeException('Failed: '.$label);
 }
-ptv_check(count(pt_designs())===8,'eight templates');
+ptv_check(count(pt_designs())===9,'nine templates');
 $paperAsset=imagecreatefromjpeg(dirname(__DIR__).'/dist/assets/tutorial-vintage-paper.jpg');
 ptv_check($paperAsset!==false,'shared paper asset opens');
 $sum=[0,0,0];$samples=0;
@@ -60,7 +60,7 @@ ptv_check(is_readable(pc_cover_font_path('Lora-BoldItalic')),'bundled animal hea
 $job=['settings'=>['cta'=>true,'cta_text'=>'tutorial','border'=>true],
     'plan'=>['headline'=>'How to Draw a Head'],
     'artwork'=>['steps'=>array_fill(0,6,['path'=>'fixture'])]];
-foreach(array_diff(array_keys(pt_designs()),['vintage-preview']) as $design){
+foreach(array_diff(array_keys(pt_designs()),['vintage-preview','multi-formas']) as $design){
     $svg=pt_cover_svg($job,$design,'#efeae2','#34312d','#a49989',static fn($path,$color)=>$ink);
     ptv_check(stripos($svg,'View Full Tutorial')!==false&&str_contains($svg,'SOPHIAARTHOUSE.COM'),'CTA and branding '.$design);
     ptv_check(substr_count($svg,'data:image/jpeg;base64,')===1&&str_contains($svg,'#pt-paper-texture'),'single shared paper texture '.$design);

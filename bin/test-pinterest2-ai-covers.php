@@ -19,6 +19,14 @@ foreach(array_keys(pt_designs()) as $design){
     ai_cover_check(str_contains($payload['prompt'],'How to Draw a Humpback Whale')&&str_contains($payload['prompt'],'in 10 Easy Steps'),'real title and count '.$design);
     ai_cover_check(str_contains($payload['prompt'],'attached actual tutorial sheet')&&str_contains($payload['prompt'],'blank ivory paper'),'real source reference and footer '.$design);
 }
+$multi=pta_cover_prompt($job,'multi-formas',$settings);
+ai_cover_check(str_contains($multi,'UNFINISHED work-in-progress')&&str_contains($multi,'asymmetric groups')&&str_contains($multi,'large headline'),'Multi Formas previews process');
+try{pt_settings(array_replace($base,['primary'=>'multi-formas']));throw new RuntimeException('AI-only style accepted locally');}catch(DomainException $e){}
+$multiSettings=pt_settings(array_replace($base,['primary'=>'multi-formas','cover_mode'=>'ai','format'=>'ideas']));
+ai_cover_check(pt_is_ideas($multiSettings)&&$multiSettings['cover_mode']==='ai','AI collection format');
+$ideaJob=$job;$ideaJob['plan']['headline']='10 Simple Whale Drawing Ideas';
+$multiIdeas=pta_cover_prompt($ideaJob,'multi-formas',$multiSettings);
+ai_cover_check(str_contains($multiIdeas,'10 Simple Whale Drawing Ideas')&&!str_contains($multiIdeas,'in 10 Easy Steps')&&str_contains($multiIdeas,'independent drawing ideas'),'No fake step count for idea collections');
 $prompt=pta_cover_prompt($job,'vintage-animal',$settings);
 ai_cover_check(str_contains($prompt,'6 large clear progressive pencil studies')&&!str_contains($prompt,'10 large clear progressive pencil studies'),'six previews with actual count');
 $job['plan']=['headline'=>'How to Draw a Male Body','category'=>'People & Activities','subject'=>'Standing figure'];
