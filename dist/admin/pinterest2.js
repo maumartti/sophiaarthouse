@@ -47,6 +47,7 @@
     }
     if(covers){
       $('pt-recompose-style').value=job.settings.primary||'auto';
+      $('pt-recompose-cta').checked=!!job.settings.cta;
       $('pt-covers').replaceChildren();job.covers.forEach((pin,i)=>{
         const label=node('label',undefined,'pt-cover-choice'),radio=node('input');radio.type='radio';radio.name='pt-primary-cover';radio.value=pin.template_id;radio.checked=i===0;radio.disabled=!!post;
         label.append(image(pin.image,pin.alt),radio,node('small',pin.template_name));$('pt-covers').append(label);
@@ -91,7 +92,7 @@
   $('pt-recompose').addEventListener('click',()=>{
     if(!job||job.post||!job.artwork.sheet)return;
     const primary=$('pt-recompose-style').value;
-    run(async()=>{status('Recomposing covers locally — no AI request…');job=await request('recompose',job.id,{primary});render();status('Three new covers ready. Review them and choose the main cover.');});
+    run(async()=>{status('Recomposing covers locally — no AI request…');job=await request('recompose',job.id,{primary,cta:$('pt-recompose-cta').checked?'1':'0'});render();status('Three new covers ready. Review them and choose the main cover.');});
   });
   $('pt-finish').addEventListener('click',()=>{const primary=document.querySelector('input[name=pt-primary-cover]:checked')?.value;
     if(!$('pt-art-reviewed').checked){status('Review the illustrated steps and confirm the checkbox first.',true);return;}

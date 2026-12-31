@@ -43,3 +43,10 @@
 .pt-recompose{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0;padding:12px;background:#f2efe8;border:1px solid #ded8ce;border-radius:6px}
 .pt-recompose .sa-field{flex:1;min-width:180px;margin:0}
 .pt-recompose button{white-space:normal}
+.pt-wire.vintage-preview{background:#f0ddbb}
+.pt-wire.vintage-preview i{left:8%;top:65%;width:84%;height:11%;background:#6e6150}
+.pt-wire.vintage-preview b:nth-of-type(1){left:5%;top:6%;width:44%;height:53%;background:linear-gradient(0deg,transparent 49%,#ba9e77 50% 51%,transparent 52%),#f7e9d2;box-shadow:none}
+.pt-wire.vintage-preview b:nth-of-type(2){right:5%;top:6%;width:44%;height:53%;background:linear-gradient(0deg,transparent 49%,#ba9e77 50% 51%,transparent 52%),#f7e9d2;box-shadow:none}
+.pt-wire.vintage-preview b:nth-of-type(3){left:25%;top:79%;width:50%;height:4%;background:#6e6150;border:0;box-shadow:none}
+.pt-wire.vintage-preview em{bottom:5%}
+.pt-recompose-cta{margin:0 0 8px}

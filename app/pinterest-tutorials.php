@@ -22,7 +22,8 @@ function pt_assert_ready(): void {if($errors=pt_errors())throw new DomainExcepti
 function pt_designs(): array {return [
     'domino'=>'Progressive domino','sketchbook'=>'Sketchbook collage','contrast'=>'From sketch to finish',
     'vintage-animal'=>'Vintage Animal Sketch','anatomy-vertical'=>'Vertical Anatomy',
-    'anatomy-horizontal'=>'Horizontal Progression','anatomy-collage'=>'Vintage Anatomy Collage'
+    'anatomy-horizontal'=>'Horizontal Progression','anatomy-collage'=>'Vintage Anatomy Collage',
+    'vintage-preview'=>'Vintage 4-Step Preview'
 ];}
 function pt_design_family(array $plan): string {
     if(($plan['category']??'')==='Animals')return 'animal';
@@ -32,24 +33,25 @@ function pt_design_family(array $plan): string {
     return 'general';
 }
 function pt_select_designs(string $primary,array $plan,array $recent=[]): array {
-    $general=['domino','sketchbook','contrast'];
+    $general=['domino','sketchbook','contrast','vintage-preview'];
     $anatomy=['anatomy-vertical','anatomy-horizontal','anatomy-collage'];
     $family=pt_design_family($plan);
-    $pool=match($family){'animal'=>array_merge(['vintage-animal'],$general),'anatomy'=>$anatomy,default=>$general};
+    $animal=['vintage-animal','vintage-preview'];
+    $pool=match($family){'animal'=>array_merge($animal,['domino','sketchbook','contrast']),'anatomy'=>$anatomy,default=>$general};
     if($primary==='auto'){
-        if($family==='animal')$primary='vintage-animal';
-        else{
-            $available=array_values(array_diff($pool,$recent));
-            if(!$available)$available=array_values(array_diff($pool,array_slice($recent,0,1)));
-            if(!$available)$available=$pool;
-            $primary=$available[random_int(0,count($available)-1)];
-        }
+        $preferred=$family==='animal'?$animal:$pool;
+        $available=array_values(array_diff($preferred,$recent));
+        if(!$available)$available=array_values(array_diff($preferred,array_slice($recent,0,1)));
+        if(!$available)$available=$preferred;
+        // The original vintage animal remains the first choice until it has been used.
+        $primary=$family==='animal'&&in_array('vintage-animal',$available,true)?'vintage-animal':$available[random_int(0,count($available)-1)];
     }
     if(!isset(pt_designs()[$primary]))throw new DomainException('Unknown cover design.');
     $rest=array_values(array_diff($pool,[$primary]));
     shuffle($rest);
-    if($family==='animal'&&$primary!=='vintage-animal'){
-        $rest=array_merge(['vintage-animal'],array_values(array_diff($rest,['vintage-animal'])));
+    if($family==='animal'){
+        $otherAnimal=array_values(array_diff($animal,[$primary]));
+        $rest=array_merge($otherAnimal,array_values(array_diff($rest,$otherAnimal)));
     }
     if(in_array($primary,$anatomy,true)&&$family!=='animal'){
         $rest=array_merge(array_values(array_diff($anatomy,[$primary])),$rest);
@@ -206,7 +208,7 @@ function pt_arrow(int $x,int $y,int $toX,int $toY,string $color): string {
 function pt_cover_svg(array $job,string $design,string $paper,string $ink,string $accent): string {
     $s=$job['settings'];$steps=$job['artwork']['steps'];$n=count($steps);
     if(!isset(pt_designs()[$design])||$n<4)throw new DomainException('Invalid tutorial cover design.');
-    if(in_array($design,['vintage-animal','anatomy-vertical','anatomy-horizontal','anatomy-collage'],true))
+    if(in_array($design,['vintage-animal','anatomy-vertical','anatomy-horizontal','anatomy-collage','vintage-preview'],true))
         return ptv_cover_svg($job,$design,$paper,$ink,$accent);
     $uri=[];foreach(array_unique([0,1,(int)floor(($n-1)/2),$n-1]) as $i)$uri[$i]=pt_art_uri($steps[$i]['path']);
     $mid=(int)floor(($n-1)/2);$last=$n-1;
@@ -253,11 +255,12 @@ function pt_default_order(string $primary,string $id,array $plan): array {
     $recent=q("SELECT JSON_UNQUOTE(JSON_EXTRACT(manifest_json,'$.pinterest_covers[0].template_id')) FROM pinterest_tutorials WHERE post_id IS NOT NULL AND id<>? ORDER BY created_at DESC LIMIT 3",[$id])->fetchAll(PDO::FETCH_COLUMN);
     return pt_select_designs($primary,$plan,$recent);
 }
-function pt_generate_covers(array $job,?string $primary=null): void {
+function pt_generate_covers(array $job,?string $primary=null,?bool $cta=null): void {
     if($job['post_id']||empty($job['artwork']['steps']))throw new DomainException('Create the drawing sheet first.');
     $primary=$primary??$job['settings']['primary']??'auto';
     if(!in_array($primary,array_merge(['auto'],array_keys(pt_designs())),true))throw new DomainException('Choose a valid cover design.');
     $job['settings']['primary']=$primary;
+    if($cta!==null)$job['settings']['cta']=$cta;
     $colors=[['#f4e8d4','#33281b','#a58a62'],['#f1eddf','#302e29','#8b9175'],['#eee5db','#352d27','#b28d76'],['#f5efe5','#302d29','#a0a0a0']];
     shuffle($colors);$pins=[];$rev=$job['artwork']['revision'].'-'.bin2hex(random_bytes(4));
     foreach(pt_default_order($primary,$job['id'],$job['plan']) as $i=>$design){

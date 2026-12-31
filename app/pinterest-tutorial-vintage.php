@@ -55,7 +55,7 @@ function ptv_samples(int $n,int $count,bool $includeFinal=false): array {
     $out=[];for($i=0;$i<$count;$i++)$out[]=(int)round($i*$end/($count-1));
     return array_values(array_unique($out));
 }
-function ptv_title(string $headline,string $ink,bool $italic,int $top=102,int $height=260): string {
+function ptv_title(string $headline,string $ink,bool $italic,int $top=102,int $height=260,int $maxSize=100,int $maxTitleWidth=850): string {
     $font='/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold'.($italic?'Italic':'').'.ttf';
     if(!is_readable($font))$font='/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf';
     $words=preg_split('/\s+/u',trim($headline),-1,PREG_SPLIT_NO_EMPTY)?:[$headline];
@@ -68,7 +68,7 @@ function ptv_title(string $headline,string $ink,bool $italic,int $top=102,int $h
     $best=[];$bestSize=0;$bestScore=-INF;
     foreach($options as $lines){
         $lineCount=count($lines);$maxWidth=max(array_map(static fn($line)=>pc_cover_measure($line,80,$font),$lines));
-        $size=(int)min(100,floor(80*850/max(1,$maxWidth)),floor($height/($lineCount*1.15)));
+        $size=(int)min($maxSize,floor(80*$maxTitleWidth/max(1,$maxWidth)),floor($height/($lineCount*1.15)));
         $size=max(12,$size);
         // Prefer two balanced lines where possible, with larger readable letters.
         $score=$size-($lineCount===1?8:($lineCount===3?4:0));
@@ -126,6 +126,7 @@ function ptv_cta(array $s,string $ink,string $accent): string {
 function ptv_cover_svg(array $job,string $design,string $paper,string $ink,string $accent,?callable $loader=null): string {
     $steps=$job['artwork']['steps'];$n=count($steps);$last=$n-1;
     if($n<4)throw new DomainException('At least four drawing panels are needed.');
+    if($design==='vintage-preview')return ptv_preview_cover_svg($job,$paper,$ink,$accent,$loader);
     $samples=ptv_samples($n,$design==='vintage-animal'?6:($design==='anatomy-collage'?4:3),$design==='vintage-animal');
     $loader=$loader??'ptv_ink_uri';
     $art=[];foreach(array_unique(array_merge($samples,[$last])) as $idx)$art[$idx]=$loader($steps[$idx]['path'],$ink);
@@ -163,4 +164,66 @@ function ptv_cover_svg(array $job,string $design,string $paper,string $ink,strin
         $svg.=ptv_sprig(917,1269,115,$accent,.66);
     }
     return $svg.ptv_cta($job['settings'],$ink,$accent).'</svg>';
+}
+
+// The preview template shows a fixed two-by-two selection of real tutorial
+// stages while advertising the actual count, never a hard-coded number.
+function ptv_preview_paper(string $paper): string {
+    $path=dirname(__DIR__).'/content/cover-templates/vintage-paper.jpg';
+    $bytes=@file_get_contents($path);
+    if(!is_string($bytes)||$bytes==='')throw new DomainException('The vintage paper texture is missing. Update the project files.');
+    return '<rect width="1000" height="1500" fill="'.$paper.'"/><image x="0" y="0" width="1000" height="1500" preserveAspectRatio="none" opacity=".88" xlink:href="data:image/jpeg;base64,'.base64_encode($bytes).'"/>';
+}
+function ptv_preview_torn_path(): string {
+    $outline='M35 846';
+    // Small, deterministic irregularities in the torn edges, without affecting text.
+    for($x=48;$x<966;$x+=13)$outline.=' L'.$x.' '.(835+(($x*37)%14)+(($x*19)%7));
+    $outline.=' L967 851';
+    for($y=870;$y<1476;$y+=15)$outline.=' L'.(963-(($y*17)%11)).' '.$y;
+    $outline.=' L960 1482';
+    for($x=946;$x>34;$x-=13)$outline.=' L'.$x.' '.(1479-(($x*31)%14));
+    $outline.=' L31 1473';
+    for($y=1458;$y>846;$y-=15)$outline.=' L'.(32+(($y*17)%11)).' '.$y;
+    return $outline.' Z';
+}
+function ptv_preview_botanical(int $x,int $y,int $rotate,string $ink,string $accent): string {
+    $svg='<g transform="translate('.$x.' '.$y.') rotate('.$rotate.')" stroke="'.$ink.'" stroke-width="1.5" stroke-opacity=".76" fill="none"><path d="M9 263 Q24 196 58 128 Q81 72 85 0 M45 158 Q13 121 0 69 M61 122 Q103 96 113 52"/>';
+    foreach([[17,229,-48],[30,196,44],[45,164,-48],[58,132,45],[71,98,-35],[80,63,35],[85,29,-22],[19,111,-49],[100,78,39]] as [$lx,$ly,$angle]){
+        $svg.='<g transform="translate('.$lx.' '.$ly.') rotate('.$angle.')"><path d="M0 0 Q-28 -12 -11 -44 Q20 -35 0 0Z" fill="'.$accent.'" fill-opacity=".25"/><path d="M0 0 Q-2 -16 -11 -44 M-4 -14 L-16 -28 M-7 -25 L4 -32" stroke-width="1"/></g>';
+    }
+    return $svg.'</g>';
+}
+function ptv_preview_cover_svg(array $job,string $paper,string $ink,string $accent,?callable $loader=null): string {
+    $steps=$job['artwork']['steps'];$count=count($steps);
+    if($count<4)throw new DomainException('At least four drawing panels are needed.');
+    $loader=$loader??'ptv_ink_uri';
+    $sample=ptv_samples($count,4,true);
+    $svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1500" viewBox="0 0 1000 1500">'.ptv_preview_paper($paper);
+    // Four wide, identically sized windows; use ink masks, not white image cards.
+    foreach($sample as $i=>$idx){
+        $x=28+($i%2)*478;$y=45+intdiv($i,2)*387;
+        $svg.='<rect x="'.$x.'" y="'.$y.'" width="466" height="377" stroke="'.$ink.'" stroke-opacity=".77" stroke-width="2.5" fill="none"/>';
+        $svg.=ptv_image($loader($steps[$idx]['path'],$ink),$x+14,$y+12,438,353);
+    }
+    $outline=ptv_preview_torn_path();
+    $svg.='<path d="'.$outline.'" transform="translate(0 5)" fill="#76502b" opacity=".14"/><path d="'.$outline.'" fill="#fff1d6" fill-opacity=".56" stroke="#fff4dc" stroke-opacity=".8" stroke-width="2"/>';
+    $svg.=ptv_preview_botanical(12,875,-9,$ink,$accent).ptv_preview_botanical(985,1280,171,$ink,$accent);
+    // Make the subject headline the largest element and keep the promise beneath it.
+    $svg.=ptv_title($job['plan']['headline'],$ink,true,865,264,126,850);
+    $svg.='<path d="M300 1154 H446 M554 1154 H700" stroke="'.$ink.'" stroke-width="2.5" fill="none" opacity=".72"/>';
+    $label=$count.(in_array($job['settings']['style']??'pencil',['pencil','simple'],true)?' Easy Steps':' Steps');
+    $svg.='<text x="500" y="1245" text-anchor="middle" font-family="DejaVu Serif" font-size="75" font-weight="700" fill="'.$ink.'">'.pc_cover_xml($label).'</text>';
+    return $svg.ptv_preview_footer($job['settings'],$ink,$accent).'</svg>';
+}
+function ptv_preview_footer(array $settings,string $ink,string $accent): string {
+    $svg='';
+    if($settings['cta']??false){
+        $label=match($settings['cta_text']??'tutorial'){'learn'=>'Learn to draw','guide'=>'See the full guide',default=>'View Full Tutorial'};
+        $svg='<rect x="162" y="1294" width="676" height="103" rx="52" fill="#e60023"/><text x="477" y="1361" text-anchor="middle" font-family="DejaVu Sans" font-weight="700" font-size="42" fill="#ffffff">'.pc_cover_xml($label).'</text>'.pt_arrow(746,1346,789,1346,'#ffffff');
+    }else{
+        $svg='<path d="M345 1340 Q500 1346 655 1340" fill="none" stroke="'.$accent.'" opacity=".7" stroke-width="2"/>';
+    }
+    $svg.='<text x="500" y="1451" text-anchor="middle" font-family="DejaVu Serif" font-size="27" letter-spacing="3" fill="'.$ink.'">SOPHIAARTHOUSE.COM</text>';
+    if($settings['border']??false)$svg.='<rect x="6" y="6" width="988" height="1488" rx="23" stroke="#e60023" stroke-width="12" fill="none"/>';
+    return $svg;
 }
