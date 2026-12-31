@@ -27,3 +27,19 @@
 .pt-cta-preview span{background:#e60023;color:#fff;border-radius:30px;padding:10px 18px;font-family:Arial,sans-serif;font-weight:600;text-align:center}
 .pt-cta-preview.no-cta span{visibility:hidden}.pt-cta-preview.has-border{outline:3px solid #e60023;outline-offset:-3px}
 #pt-pin-fields{display:grid;gap:12px}.pt-pin-field{border:1px solid #ddd9cf;border-radius:6px;padding:12px}
+.pt-layout-examples{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}
+.pt-wire.vintage-animal b:nth-of-type(1){left:6%;top:32%;width:44%;height:46%;background:repeating-linear-gradient(0deg,transparent 0 31%,#c5b8a5 32% 33%),linear-gradient(90deg,transparent 49%,#c5b8a5 50% 51%,transparent 52%),#fffaf0}
+.pt-wire.vintage-animal b:nth-of-type(2){right:5%;top:31%;width:44%;height:48%;border:0;border-radius:48% 48% 37% 37%;background:#7c6c5880;box-shadow:none}
+.pt-wire.vintage-animal b:nth-of-type(3){display:none}
+.pt-wire.anatomy-vertical b:nth-of-type(1){left:7%;top:29%;width:26%;height:22%;border-radius:46% 46% 39% 39%;background:#c6b8a6;box-shadow:none}
+.pt-wire.anatomy-vertical b:nth-of-type(2){left:7%;top:54%;width:26%;height:23%;border-radius:46% 46% 39% 39%;background:#c6b8a6;box-shadow:none}
+.pt-wire.anatomy-vertical b:nth-of-type(3){right:7%;top:26%;width:54%;height:52%;border-radius:47% 47% 20% 20%;background:#81705b80;box-shadow:none;border:0}
+.pt-wire.anatomy-horizontal b:nth-of-type(1){left:8%;top:27%;width:84%;height:38%;background:#81705b80;box-shadow:none;border-radius:20% 35% 30% 25%;border:0}
+.pt-wire.anatomy-horizontal b:nth-of-type(2){left:8%;top:70%;width:38%;height:12%;background:#fffaf0;box-shadow:none}
+.pt-wire.anatomy-horizontal b:nth-of-type(3){right:8%;top:70%;width:38%;height:12%;background:#fffaf0;box-shadow:none}
+.pt-wire.anatomy-collage b:nth-of-type(1){left:8%;top:29%;width:44%;height:37%;transform:rotate(-5deg);background:linear-gradient(90deg,transparent 49%,#cfbfa8 50% 51%,transparent 52%),linear-gradient(0deg,transparent 49%,#cfbfa8 50% 51%,transparent 52%),#fffaf0}
+.pt-wire.anatomy-collage b:nth-of-type(2){right:4%;top:50%;width:53%;height:34%;background:#81705b80;box-shadow:none;border:0;border-radius:45% 50% 15% 20%;transform:rotate(-12deg)}
+.pt-wire.anatomy-collage b:nth-of-type(3){display:none}
+.pt-recompose{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0;padding:12px;background:#f2efe8;border:1px solid #ded8ce;border-radius:6px}
+.pt-recompose .sa-field{flex:1;min-width:180px;margin:0}
+.pt-recompose button{white-space:normal}

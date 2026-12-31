@@ -8,7 +8,7 @@
   function stage(){return !job?.planned?'plan':!job.artwork.sheet?'art':!job.covers.length?'covers':'ready';}
   function setBusy(value){
     running=value;start.disabled=value||!canGenerate;$('pt-load').disabled=value;
-    for(const b of ['pt-resume','pt-retry','pt-finish','pt-save','pt-publish'])$(b).disabled=value;
+    for(const b of ['pt-resume','pt-retry','pt-recompose','pt-finish','pt-save','pt-publish'])$(b).disabled=value;
     history.disabled=value;
   }
   function preview(){
@@ -46,6 +46,7 @@
         a.append(image(step.path,step.alt));card.append(a,node('strong','Step '+(i+1)+': '+step.title),node('small',step.paragraph));$('pt-steps').append(card);});
     }
     if(covers){
+      $('pt-recompose-style').value=job.settings.primary||'auto';
       $('pt-covers').replaceChildren();job.covers.forEach((pin,i)=>{
         const label=node('label',undefined,'pt-cover-choice'),radio=node('input');radio.type='radio';radio.name='pt-primary-cover';radio.value=pin.template_id;radio.checked=i===0;radio.disabled=!!post;
         label.append(image(pin.image,pin.alt),radio,node('small',pin.template_name));$('pt-covers').append(label);
@@ -87,6 +88,11 @@
   $('pt-resume').addEventListener('click',()=>{if(job)run(advance);});
   $('pt-retry').addEventListener('click',()=>{if(!job||!confirm('Generate a new drawing sheet? This makes another billable image API request.'))return;
     run(async()=>{status('Regenerating the drawing sheet…');job=await request('regenerate',job.id,{revision:job.artwork.revision});render();await advance();});});
+  $('pt-recompose').addEventListener('click',()=>{
+    if(!job||job.post||!job.artwork.sheet)return;
+    const primary=$('pt-recompose-style').value;
+    run(async()=>{status('Recomposing covers locally — no AI request…');job=await request('recompose',job.id,{primary});render();status('Three new covers ready. Review them and choose the main cover.');});
+  });
   $('pt-finish').addEventListener('click',()=>{const primary=document.querySelector('input[name=pt-primary-cover]:checked')?.value;
     if(!$('pt-art-reviewed').checked){status('Review the illustrated steps and confirm the checkbox first.',true);return;}
     run(async()=>{status('Creating the draft…');job=await request('finish',job.id,{primary,reviewed:'1'});render();status('Draft created. Review and edit the article before publishing.');});});

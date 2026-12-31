@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/pinterest-collections.php';
+require_once __DIR__.'/pinterest-tutorial-vintage.php';
 
 function pt_ready(): bool {
     try {q('SELECT 1 FROM pinterest_tutorials LIMIT 1');return true;}
@@ -18,7 +19,44 @@ function pt_errors(): array {
     return array_values(array_unique($errors));
 }
 function pt_assert_ready(): void {if($errors=pt_errors())throw new DomainException(implode(' ',$errors));}
-function pt_designs(): array {return ['domino'=>'Progressive domino','sketchbook'=>'Sketchbook collage','contrast'=>'From sketch to finish'];}
+function pt_designs(): array {return [
+    'domino'=>'Progressive domino','sketchbook'=>'Sketchbook collage','contrast'=>'From sketch to finish',
+    'vintage-animal'=>'Vintage Animal Sketch','anatomy-vertical'=>'Vertical Anatomy',
+    'anatomy-horizontal'=>'Horizontal Progression','anatomy-collage'=>'Vintage Anatomy Collage'
+];}
+function pt_design_family(array $plan): string {
+    if(($plan['category']??'')==='Animals')return 'animal';
+    $topic=mb_strtolower(implode(' ',[$plan['headline']??'',$plan['title']??'',$plan['subcategory']??'']),'UTF-8');
+    if(preg_match('/\b(?:head|face|eye|eyes|nose|mouth|lip|lips|ear|ears|hair|neck|shoulder|shoulders|arm|arms|elbow|forearm|hand|hands|finger|fingers|wrist|leg|legs|knee|feet|foot|ankle|torso|chest|jaw|portrait|muscle|muscles)\b/u',$topic)
+        &&!preg_match('/\b(?:full.body|whole.body|entire.body|full.figure|standing.figure|body.poses|figure.poses)\b/u',$topic))return 'anatomy';
+    return 'general';
+}
+function pt_select_designs(string $primary,array $plan,array $recent=[]): array {
+    $general=['domino','sketchbook','contrast'];
+    $anatomy=['anatomy-vertical','anatomy-horizontal','anatomy-collage'];
+    $family=pt_design_family($plan);
+    $pool=match($family){'animal'=>array_merge(['vintage-animal'],$general),'anatomy'=>$anatomy,default=>$general};
+    if($primary==='auto'){
+        if($family==='animal')$primary='vintage-animal';
+        else{
+            $available=array_values(array_diff($pool,$recent));
+            if(!$available)$available=array_values(array_diff($pool,array_slice($recent,0,1)));
+            if(!$available)$available=$pool;
+            $primary=$available[random_int(0,count($available)-1)];
+        }
+    }
+    if(!isset(pt_designs()[$primary]))throw new DomainException('Unknown cover design.');
+    $rest=array_values(array_diff($pool,[$primary]));
+    shuffle($rest);
+    if($family==='animal'&&$primary!=='vintage-animal'){
+        $rest=array_merge(['vintage-animal'],array_values(array_diff($rest,['vintage-animal'])));
+    }
+    if(in_array($primary,$anatomy,true)&&$family!=='animal'){
+        $rest=array_merge(array_values(array_diff($anatomy,[$primary])),$rest);
+        $rest=array_values(array_unique($rest));
+    }
+    return array_merge([$primary],array_slice($rest,0,2));
+}
 function pt_settings(array $in): array {
     $s=['topic'=>pc_text($in['topic']??'',120),'category'=>pc_text($in['category']??'auto',100),
         'notes'=>pc_text($in['notes']??'',600),'count'=>(int)($in['count']??0),'quality'=>$in['quality']??'',
@@ -168,6 +206,8 @@ function pt_arrow(int $x,int $y,int $toX,int $toY,string $color): string {
 function pt_cover_svg(array $job,string $design,string $paper,string $ink,string $accent): string {
     $s=$job['settings'];$steps=$job['artwork']['steps'];$n=count($steps);
     if(!isset(pt_designs()[$design])||$n<4)throw new DomainException('Invalid tutorial cover design.');
+    if(in_array($design,['vintage-animal','anatomy-vertical','anatomy-horizontal','anatomy-collage'],true))
+        return ptv_cover_svg($job,$design,$paper,$ink,$accent);
     $uri=[];foreach(array_unique([0,1,(int)floor(($n-1)/2),$n-1]) as $i)$uri[$i]=pt_art_uri($steps[$i]['path']);
     $mid=(int)floor(($n-1)/2);$last=$n-1;
     $svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1500" viewBox="0 0 1000 1500">'
@@ -209,27 +249,25 @@ function pt_cover_svg(array $job,string $design,string $paper,string $ink,string
     if($s['border'])$svg.='<rect x="6" y="6" width="988" height="1488" rx="23" stroke="#e60023" stroke-width="12" fill="none"/>';
     return $svg.'</svg>';
 }
-function pt_default_order(string $primary,string $id): array {
-    $designs=array_keys(pt_designs());
-    if($primary==='auto'){
-        $previous=q("SELECT JSON_UNQUOTE(JSON_EXTRACT(manifest_json,'$.pinterest_covers[0].template_id')) FROM pinterest_tutorials WHERE post_id IS NOT NULL AND id<>? ORDER BY created_at DESC LIMIT 1",[$id])->fetchColumn();
-        $pool=array_values(array_filter($designs,static fn($d)=>$d!==$previous));
-        $primary=$pool[random_int(0,count($pool)-1)];
-    }
-    return array_merge([$primary],array_values(array_diff($designs,[$primary])));
+function pt_default_order(string $primary,string $id,array $plan): array {
+    $recent=q("SELECT JSON_UNQUOTE(JSON_EXTRACT(manifest_json,'$.pinterest_covers[0].template_id')) FROM pinterest_tutorials WHERE post_id IS NOT NULL AND id<>? ORDER BY created_at DESC LIMIT 3",[$id])->fetchAll(PDO::FETCH_COLUMN);
+    return pt_select_designs($primary,$plan,$recent);
 }
-function pt_generate_covers(array $job): void {
+function pt_generate_covers(array $job,?string $primary=null): void {
     if($job['post_id']||empty($job['artwork']['steps']))throw new DomainException('Create the drawing sheet first.');
+    $primary=$primary??$job['settings']['primary']??'auto';
+    if(!in_array($primary,array_merge(['auto'],array_keys(pt_designs())),true))throw new DomainException('Choose a valid cover design.');
+    $job['settings']['primary']=$primary;
     $colors=[['#f4e8d4','#33281b','#a58a62'],['#f1eddf','#302e29','#8b9175'],['#eee5db','#352d27','#b28d76'],['#f5efe5','#302d29','#a0a0a0']];
-    shuffle($colors);$pins=[];$rev=$job['artwork']['revision'];
-    foreach(pt_default_order($job['settings']['primary'],$job['id']) as $i=>$design){
+    shuffle($colors);$pins=[];$rev=$job['artwork']['revision'].'-'.bin2hex(random_bytes(4));
+    foreach(pt_default_order($primary,$job['id'],$job['plan']) as $i=>$design){
         [$paper,$ink,$accent]=$colors[$i];
         $im=pc_cover_rasterize(pt_cover_svg($job,$design,$paper,$ink,$accent));
         try{$path=pc_save_jpeg($im,$job['id'],'tutorial-'.$rev.'-cover-'.$design);}finally{imagedestroy($im);}
         $pins[]=$job['plan']['pins'][$i]+['image'=>$path,'id'=>'tutorial-'.$design,'template_id'=>$design,'template_name'=>pt_designs()[$design],
             'alt'=>$job['plan']['headline'].' — '.pt_designs()[$design].' with original progressive drawing previews'];
     }
-    q('UPDATE pinterest_tutorials SET manifest_json=? WHERE id=?',[pc_json(['pinterest_covers'=>$pins]),$job['id']]);
+    q('UPDATE pinterest_tutorials SET settings_json=?,manifest_json=? WHERE id=?',[pc_json($job['settings']),pc_json(['pinterest_covers'=>$pins]),$job['id']]);
 }
 function pt_previews(array $job,array $pins): string {
     $canvas=imagecreatetruecolor(1300,660);

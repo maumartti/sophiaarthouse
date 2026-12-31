@@ -24,6 +24,10 @@ try {
                 }elseif($action==='regenerate'){
                     pt_assert_ready();if(($_POST['revision']??'')!==($job['artwork']['revision']??null))throw new DomainException('Reload the current tutorial before regenerating.');
                     pt_generate_art($job);
+                }elseif($action==='recompose'){
+                    if($job['post_id'])throw new DomainException('The article already exists. Its covers are preserved.');
+                    // Reuse the existing illustrations; no AI call and no change to article data.
+                    pt_generate_covers($job,(string)($_POST['primary']??'auto'));
                 }elseif($action==='finish'){
                     pt_assert_ready();pt_finish($job,(string)($_POST['primary']??''),($_POST['reviewed']??'')==='1');
                 }elseif($action==='save'||$action==='publish'){
@@ -43,7 +47,7 @@ try {
     page_start('Pinterest 2 · Drawing tutorials');
 ?>
 <link rel="stylesheet" href="/admin/pinterest-collections.css?v=6">
-<link rel="stylesheet" href="/admin/pinterest2.css?v=1">
+<link rel="stylesheet" href="/admin/pinterest2.css?v=2">
 <nav class="sa-nav">
   <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a href="/admin/pinterest.php">Pinterest</a><a class="active" aria-current="page" href="/admin/pinterest2.php">Pinterest 2</a>
 </nav>
@@ -64,8 +68,8 @@ try {
     <label class="sa-field">Extra instructions (optional)<textarea name="notes" rows="3" maxlength="600" placeholder="e.g. Same pose throughout, detailed graphite shading, no text or step numbers inside the illustrations."></textarea></label>
     <fieldset class="pc-cover-options">
       <legend>Cover design</legend>
-      <p class="pc-muted">Three paper-style designs are composed from the real tutorial illustrations, without another image API request.</p>
-      <label class="sa-field">Preferred main cover<select name="primary"><option value="auto">Automatic · vary the first design</option><?php foreach(pt_designs() as $id=>$label): ?><option value="<?=e($id)?>"><?=e($label)?></option><?php endforeach; ?></select></label>
+      <p class="pc-muted">Choose from seven paper-style layouts. Three covers are composed per tutorial from the same illustrations, without another image API request.</p>
+      <label class="sa-field">Preferred main cover<select name="primary"><option value="auto">Automatic · match the subject</option><?php foreach(pt_designs() as $id=>$label): ?><option value="<?=e($id)?>"><?=e($label)?></option><?php endforeach; ?></select></label>
       <div class="pt-layout-examples" aria-label="Cover layout previews">
         <?php foreach(pt_designs() as $id=>$label): ?><div><span class="pt-wire <?=e($id)?>" aria-hidden="true"><i></i><b></b><b></b><b></b><em></em></span><small><?=e($label)?></small></div><?php endforeach; ?>
       </div>
@@ -97,6 +101,10 @@ try {
     <h2>Choose the main cover</h2><p class="pc-muted">The other two will be shown small, together at the end of the article.</p>
     <div id="pt-covers" class="pc-covers"></div>
     <div id="pt-create-draft">
+      <div class="pt-recompose">
+        <label class="sa-field">Try another cover style<select id="pt-recompose-style"><option value="auto">Automatic · match the subject</option><?php foreach(pt_designs() as $id=>$label): ?><option value="<?=e($id)?>"><?=e($label)?></option><?php endforeach; ?></select></label>
+        <button class="sa-button secondary" type="button" id="pt-recompose">Recompose covers · no AI</button>
+      </div>
       <label class="pc-confirm"><input type="checkbox" id="pt-art-reviewed"> I reviewed the artwork, sequence and cover previews.</label>
       <button type="button" class="sa-button" id="pt-finish">Create article draft</button>
     </div>
@@ -119,6 +127,6 @@ try {
   </section>
 </div>
 </div>
-<script src="/admin/pinterest2.js?v=1" defer></script>
+<script src="/admin/pinterest2.js?v=2" defer></script>
 <?php page_end();
 }catch(Throwable $ex){log_failure($ex);http_response_code(500);page_start('Drawing tutorial studio');echo '<h1>Unable to open drawing tutorials</h1><p>Check the application log and server setup.</p>';page_end();}
