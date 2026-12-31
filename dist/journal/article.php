@@ -22,10 +22,15 @@ try {
     $inlineImages=blog_content_images($post['content']);
     $schemaImages=array_values(array_unique(array_merge([$image],array_map('site_url',array_keys($inlineImages)))));
     $coverMarkup=isset($inlineImages[$coverPath])?'':'<div class="article-image"><img class="sa-article-photo" src="'.e($coverPath).'" alt="'.e($post['cover_alt']?:$post['title']).'"></div>';
+    // Only drawing tutorials with a real complete reference get the side-by-side hero.
+    $tutorialReference=$hasPack?null:blog_tutorial_reference($content,$coverPath);
+    $tutorialHero=$tutorialReference?blog_tutorial_hero($coverPath,$post['cover_alt']?:$post['title'],$tutorialReference):'';
+    if($tutorialHero!=='')$coverMarkup=$tutorialHero;
     $alts=$post['translation_key']?q("SELECT locale,slug FROM blog_posts WHERE translation_key=? AND status='published' AND published_at<=UTC_TIMESTAMP()",[$post['translation_key']])->fetchAll():[$post];
     $alternate='';foreach($alts as $alt){$alternate.='<link rel="alternate" hreflang="'.e($alt['locale']).'" href="'.e(site_url(post_url($alt))).'">';if($alt['locale']==='en')$alternate.='<link rel="alternate" hreflang="x-default" href="'.e(site_url(post_url($alt))).'">';}
     $schema=['@context'=>'https://schema.org','@type'=>'BlogPosting','headline'=>$post['title'],'description'=>$desc,'image'=>$schemaImages,'datePublished'=>str_replace(' ','T',$post['published_at']).'Z','dateModified'=>str_replace(' ','T',$post['updated_at']).'Z','inLanguage'=>$lang,'author'=>['@type'=>'Organization','name'=>'Sophia Art House'],'publisher'=>['@type'=>'Organization','name'=>'Sophia Art House'],'mainEntityOfPage'=>$url];
     $head='<!doctype html><html lang="'.e($lang).'"><head>'.analytics_head().'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.e($title).' | Sophia Art House</title><meta name="description" content="'.e($desc).'"><meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="'.e($url).'">'.$alternate.'<meta property="og:type" content="article"><meta property="og:title" content="'.e($title).'"><meta property="og:description" content="'.e($desc).'"><meta property="og:image" content="'.e($image).'"><meta property="og:url" content="'.e($url).'"><link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/backend.css"><script type="application/ld+json">'.json_encode($schema,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).'</script></head>';
+    if($tutorialHero!=='')$head=str_replace('</head>','<link rel="stylesheet" href="/assets/tutorial-article.css?v=1"></head>',$head);
     $body='<main id="main"><article class="main-width article-page"><nav class="breadcrumbs"><a href="'.e(journal_url($lang)).'">Journal</a><span>/</span><span>'.e($post['title']).'</span></nav><div class="article-lead"><p class="eyebrow">'.e($post['category_name']??'Journal').'</p><h1>'.e($post['title']).'</h1><p>'.e($post['excerpt']).'</p><p class="article-byline">Sophia Art House · <time datetime="'.e(substr($post['published_at'],0,10)).'">'.e(substr($post['published_at'],0,10)).'</time></p></div>'.$coverMarkup.'<div class="prose article-body">'.$packMarkup.render_blog_content($content,$hasPack?$anchor:null).($hasPack?'<p><a class="sa-button" href="#'.e($anchor).'">Get the complete free printable set</a></p>':'').'<p><a class="button" href="'.e(journal_url($lang)).'">More from the Journal</a></p></div></article></main>';
     $promotion=blog_promotion_manifest($post);
     $pinDetails=pinmeta_inline_details($content);
@@ -72,5 +77,6 @@ try {
     $template=preg_replace_callback('~<main id="main">.*?</main>~s',fn()=>$body,$template,1);
     header(($hasPack||$promotion!==null||isset($_COOKIE['sophia_session']))?'Cache-Control: private, no-store':'Cache-Control: public, max-age=120');echo $head.$template;
 } catch(Throwable $ex){service_error($ex);}
+
 
 

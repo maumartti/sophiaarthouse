@@ -57,6 +57,38 @@ function blog_content_images(string $body): array {
     }
     return $images;
 }
+// Pinterest 2 articles include an explicitly named complete reference section.
+// Select that real image rather than guessing from the last illustration or a pin collage.
+function blog_tutorial_reference(string $body,string $coverPath): ?array {
+    $inReference=false;
+    foreach(preg_split('/\r\n|\r|\n/',$body) as $line){
+        $line=trim($line);
+        if(preg_match('/^#{2,3}\s+(.+)$/u',$line,$heading)){
+            $inReference=mb_strtolower(trim($heading[1]),'UTF-8')==='complete drawing reference';
+            continue;
+        }
+        if(!$inReference)continue;
+        $image=blog_inline_image($line);
+        if($image!==null&&!$image['download']&&$image['path']!==$coverPath)return $image;
+    }
+    return null;
+}
+function blog_tutorial_hero_image(string $path,string $alt,bool $primary): string {
+    $size=@getimagesize(dirname(__DIR__).'/dist'.$path);
+    $dimensions=$size?' width="'.(int)$size[0].'" height="'.(int)$size[1].'"':'';
+    return '<img src="'.e($path).'" alt="'.e($alt).'"'.$dimensions.' decoding="async"'.($primary?' fetchpriority="high"':'').' loading="eager">';
+}
+function blog_tutorial_hero(string $coverPath,string $coverAlt,array $reference): string {
+    // Both images are standalone and retain their own Pinterest metadata.
+    if(cover_url($coverPath)!==$coverPath||!is_string($reference['path']??null)
+        ||cover_url($reference['path'])!==$reference['path']||$reference['path']===$coverPath)return '';
+    return '<div class="sa-tutorial-hero"><figure class="sa-tutorial-hero-cover">'
+        .blog_tutorial_hero_image($coverPath,$coverAlt,true)
+        .'</figure><figure class="sa-tutorial-hero-reference">'
+        .blog_tutorial_hero_image($reference['path'],$reference['alt'],false)
+        .'<figcaption><a href="'.e($reference['path']).'" target="_blank" rel="noopener">View full-size drawing reference</a></figcaption>'
+        .'</figure></div>';
+}
 function render_blog_image(array $img, ?string $downloadAnchor=null): string {
     $path=$img['path']; $alt=$img['alt'];
     $size=@getimagesize(dirname(__DIR__).'/dist'.$path);
@@ -95,3 +127,4 @@ function blog_template(string $lang): string {
 function uuid4(): string {
     $d=random_bytes(16);$d[6]=chr((ord($d[6])&0x0f)|0x40);$d[8]=chr((ord($d[8])&0x3f)|0x80);return vsprintf('%s%s-%s-%s-%s-%s%s%s',str_split(bin2hex($d),4));
 }
+
