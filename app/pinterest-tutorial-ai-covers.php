@@ -33,10 +33,11 @@ function pta_cover_prompt(array $job,string $design,array $settings): string {
     };
     $words='Typeset exactly this English heading, without quotation marks: "'.$headline.'".';
     $words.=$countText!==''?' Typeset exactly this subtitle: "'.$countText.'".':' Do not add a step-count subtitle or any extra copy.';
+    $referenceNote=$n>10?'The supplied reference sheet contains six real representative stages from the complete '.$n.'-step tutorial; they are in chronological order, including the actual first and final drawings. Use those existing stages as previews, not '.$n.' separate miniatures.':'';
     $footer=($settings['cta']??false)
         ?'Reserve the bottom 15 percent as uninterrupted, blank ivory paper; the website will add its own red button and domain there.'
         :'Reserve the bottom 7 percent as uninterrupted blank ivory paper for the domain.';
-    return "Design ONE original, high-impact portrait Pinterest cover (2:3) for Sophia Art House, using the attached actual tutorial sheet as the reference for the subject, pose, construction stages and final drawing. Recompose the artwork into a refined editorial vintage pencil tutorial. Do not invent additional subjects, poses, wrong stages, anatomy or change the drawing technique. The original sheet is arranged in left-to-right, top-to-bottom progression; use the last cell for the final study. {$layout} Subject: ".$job['plan']['subject'].". {$words} Correct spelling and natural English, large elegant dark charcoal bookish bold italic serif lettering, with carefully measured line breaks, never cropped or touching the edges; leave at least 6 percent horizontal safe margin. Warm-neutral, very light ivory paper, approximately #EFEAE2, with subtle realistic aged fiber texture, not yellow, orange or sepia, soft torn paper edges and restrained botanical pencil sprigs only if they do not distract. Deep neutral graphite lines, expressive pencil hatching, stronger readable early construction lines, sophisticated hand-sketched appearance. Repeat neither the brand nor the title. No other letters, numbers, watermarks, signatures, UI, printed website, red button, or red border: these are applied locally. {$footer} Let drawings occupy the available area, not tiny floating sketches inside enormous blank boxes. Clean, professional mobile-first pin composition that showcases the artwork and makes the complete tutorial enticing.";
+    return "Design ONE original, high-impact portrait Pinterest cover (2:3) for Sophia Art House, using the attached actual tutorial sheet as the reference for the subject, pose, construction stages and final drawing. Recompose the artwork into a refined editorial vintage pencil tutorial. Do not invent additional subjects, poses, wrong stages, anatomy or change the drawing technique. The original sheet is arranged in left-to-right, top-to-bottom progression; use the last cell for the final study. {$referenceNote} {$layout} Subject: ".$job['plan']['subject'].". {$words} Correct spelling and natural English, large elegant dark charcoal bookish bold italic serif lettering, with carefully measured line breaks, never cropped or touching the edges; leave at least 6 percent horizontal safe margin. Warm-neutral, very light ivory paper, approximately #EFEAE2, with subtle realistic aged fiber texture, not yellow, orange or sepia, soft torn paper edges and restrained botanical pencil sprigs only if they do not distract. Deep neutral graphite lines, expressive pencil hatching, stronger readable early construction lines, sophisticated hand-sketched appearance. Repeat neither the brand nor the title. No other letters, numbers, watermarks, signatures, UI, printed website, red button, or red border: these are applied locally. {$footer} Let drawings occupy the available area, not tiny floating sketches inside enormous blank boxes. Clean, professional mobile-first pin composition that showcases the artwork and makes the complete tutorial enticing.";
 }
 function pta_cover_payload(array $job,string $design,array $settings): array {
     return ['model'=>PINTEREST_AI_MODEL,'prompt'=>pta_cover_prompt($job,$design,$settings),'n'=>1,
@@ -94,6 +95,35 @@ function pta_start_batch(array $job,string $primary,bool $cta,string $quality): 
     q('UPDATE pinterest_tutorials SET manifest_json=? WHERE id=?',[pc_json($job['manifest']),$job['id']]);
     return $job;
 }
+// Longer tutorials retain every original step in the article. The cover model
+// only needs six real representative stages, reducing image input size.
+function pta_compact_reference(array $job,string $dir): ?string {
+    $steps=$job['artwork']['steps'];$n=count($steps);
+    if($n<=10)return null;
+    $indices=ptv_samples($n,6,true);
+    $canvas=imagecreatetruecolor(1024,1536);
+    if(!$canvas)throw new DomainException('Could not prepare the cover reference.');
+    $path=null;
+    try{
+        imagefill($canvas,0,0,imagecolorallocate($canvas,239,234,227));
+        foreach($indices as $i=>$idx){
+            $source=@imagecreatefromjpeg(pc_local_path($steps[$idx]['path']));
+            if(!$source)throw new DomainException('A reference drawing is missing.');
+            try{
+                $w=imagesx($source);$h=imagesy($source);$scale=min(512/$w,512/$h);
+                $dw=(int)round($w*$scale);$dh=(int)round($h*$scale);
+                $x=($i%2)*512+intdiv(512-$dw,2);$y=intdiv($i,2)*512+intdiv(512-$dh,2);
+                if(!imagecopyresampled($canvas,$source,$x,$y,0,0,$dw,$dh,$w,$h))throw new DomainException('Could not prepare reference drawing.');
+            }finally{imagedestroy($source);}
+        }
+        $path=tempnam($dir,'.tutorial-cover-ref-');
+        if($path===false||!imagejpeg($canvas,$path,88))throw new DomainException('Could not save cover reference.');
+        return $path;
+    }catch(Throwable $e){
+        if(is_string($path)&&is_file($path))@unlink($path);
+        throw $e;
+    }finally{imagedestroy($canvas);}
+}
 // One billable request per HTTP action: progress survives browser refreshes and timeouts.
 function pta_generate_next(array $job,int $expected): void {
     if($job['post_id']||empty($job['artwork']['sheet']))throw new DomainException('Create the drawing sheet first.');
@@ -111,9 +141,12 @@ function pta_generate_next(array $job,int $expected): void {
     $saved='/uploads/blog/'.substr(hash('sha256','ai-cover:'.$job['id'].':'.$batch['token'].':'.$index),0,32).'.jpg';
     $info=is_file(pc_local_path($saved))?@getimagesize(pc_local_path($saved)):false;
     if(!$info||$info[0]!==1000||$info[1]!==1500||($info['mime']??'')!=='image/jpeg'){
-        pinterest_ai_record_attempt();
-        $bytes=pinterest_ai_request($ai,$payload,$reference);
-        $saved=pta_save_cover($bytes,$job,$batch,$index);
+        $compact=pta_compact_reference($job,$ai['dir']);
+        try{
+            pinterest_ai_record_attempt();
+            $bytes=pinterest_ai_request($ai,$payload,$compact??$reference);
+            $saved=pta_save_cover($bytes,$job,$batch,$index);
+        }finally{if($compact!==null&&is_file($compact))@unlink($compact);}
     }
     $batch['pins'][]=$job['plan']['pins'][$index]+['image'=>$saved,'id'=>'tutorial-'.$design,'template_id'=>$design,
         'template_name'=>pt_designs()[$design].' · AI','cover_mode'=>'ai','alt'=>$job['plan']['headline'].' — illustrated Pinterest tutorial preview'];

@@ -166,8 +166,17 @@ function pinterest_ai_decode(array $response,int $width=1024,int $height=1536): 
     return $bytes;
 }
 
+// The current image model accepts these two larger portrait contact sheets.
+function pinterest_ai_output_dimensions(string $size): array {
+    return match($size){
+        '1536x1024'=>[1536,1024],'1024x1024'=>[1024,1024],
+        '1536x2560'=>[1536,2560],'2048x2560'=>[2048,2560],
+        '1024x1536'=>[1024,1536],default=>throw new DomainException('Unsupported image dimensions.')
+    };
+}
 function pinterest_ai_request(array $settings,array $payload,?string $reference=null): string {
     if (!function_exists('curl_init')) throw new DomainException('Install the PHP cURL extension before generating images.');
+    [$width,$height]=pinterest_ai_output_dimensions($payload['size']??'1024x1536');
     $ch=curl_init('https://api.openai.com/v1/images/'.($reference===null?'generations':'edits'));
     $headers=['Authorization: Bearer '.$settings['key']];
     if($reference===null){
@@ -183,7 +192,7 @@ function pinterest_ai_request(array $settings,array $payload,?string $reference=
         CURLOPT_RETURNTRANSFER=>true, CURLOPT_POST=>true,
         CURLOPT_POSTFIELDS=>$fields,
         CURLOPT_HTTPHEADER=>$headers,
-        CURLOPT_CONNECTTIMEOUT=>10, CURLOPT_TIMEOUT=>125, CURLOPT_FOLLOWLOCATION=>false,
+        CURLOPT_CONNECTTIMEOUT=>10, CURLOPT_TIMEOUT=>($width*$height>3000000?175:125), CURLOPT_FOLLOWLOCATION=>false,
         CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
     ]);
     $body=curl_exec($ch);
@@ -200,7 +209,6 @@ function pinterest_ai_request(array $settings,array $payload,?string $reference=
     if (!is_string($body) || strlen($body)>9*1024*1024) throw new DomainException('Image API response too large.');
     $data=json_decode($body,true);
     if (!is_array($data)) throw new DomainException('Image API returned an invalid response.');
-    [$width,$height]=match($payload['size']??'1024x1536'){'1536x1024'=>[1536,1024],'1024x1024'=>[1024,1024],default=>[1024,1536]};
     return pinterest_ai_decode($data,$width,$height);
 }
 

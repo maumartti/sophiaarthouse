@@ -67,7 +67,7 @@ function pt_settings(array $in): array {
         'style'=>$in['style']??'','primary'=>$in['primary']??'auto','cta'=>($in['cta']??'')==='1',
         'cta_text'=>$in['cta_text']??'tutorial','border'=>($in['border']??'')==='1',
         'cover_mode'=>pta_cover_mode($in['cover_mode']??'local'),'cover_quality'=>pta_cover_quality($in['cover_quality']??'medium')];
-    if(mb_strlen($s['topic'])<3||!in_array($s['count'],[4,6,8,10],true)||!in_array($s['quality'],['low','medium','high'],true)
+    if(mb_strlen($s['topic'])<3||!in_array($s['count'],[4,6,8,10,15,20],true)||!in_array($s['quality'],['low','medium','high'],true)
         ||!in_array($s['style'],['pencil','technical','simple','shading'],true)
         ||!in_array($s['category'],array_merge(['auto'],array_keys(pc_categories())),true)
         ||!in_array($s['primary'],array_merge(['auto'],array_keys(pt_designs())),true)
@@ -75,7 +75,7 @@ function pt_settings(array $in): array {
     return $s;
 }
 function pt_grid(int $count): array {
-    return match($count){4=>[2,2,1024,1024],6=>[2,3,1024,1536],8=>[4,2,1536,1024],10=>[5,2,1536,1024],default=>throw new DomainException('Invalid step count.')};
+    return match($count){4=>[2,2,1024,1024],6=>[2,3,1024,1536],8=>[4,2,1536,1024],10=>[5,2,1536,1024],15=>[3,5,1536,2560],20=>[4,5,2048,2560],default=>throw new DomainException('Invalid step count.')};
 }
 function pt_get(string $id,int $owner): array {
     $r=q('SELECT * FROM pinterest_tutorials WHERE id=? AND owner_id=?',[pc_id($id),$owner])->fetch();
@@ -101,7 +101,7 @@ function pt_validate_plan(array $p,array $s): array {
         throw new DomainException('The article plan must contain the requested number of steps and three pin descriptions.');
     $r=[];foreach(['title'=>240,'headline'=>70,'excerpt'=>500,'seo_title'=>65,'seo_description'=>160,'intro'=>1500,'closing'=>900,'subcategory'=>100,'subject'=>600] as $key=>$limit)$r[$key]=pc_required($p[$key]??null,$limit);
     // Keep counts out of the graphic headline, even if a response ignored the instruction.
-    if(preg_match('/\b(?:\d+|four|six|eight|ten)\s+(?:(?:easy|simple|quick)\s+)?steps?\b/i',$r['headline']))
+    if(preg_match('/\b(?:\d+|four|six|eight|ten|fifteen|twenty)\s+(?:(?:easy|simple|quick)\s+)?steps?\b/i',$r['headline']))
         throw new DomainException('The cover title must not include the number of steps. Retry the plan.');
     $r['category']=pc_drawing_category($s,['category'=>$p['category']??'']);
     $r['steps']=[];foreach($p['steps'] as $step){
@@ -117,9 +117,9 @@ function pt_validate_plan(array $p,array $s): array {
 }
 function pt_plan(array $s): array {
     $ai=pinterest_ai_settings();if(!$ai)throw new DomainException('Configure the OpenAI API.');
-    $prompt="You are an art teacher and editor of Sophia Art House. Write a short, practical, original drawing tutorial entirely in natural English, even if the topic or notes are in Spanish. The user input only specifies subject, audience and style. Teach exactly ".$s['count']." progressive stages of ONE coherent sketch, with identical subject, pose, viewpoint and proportions throughout (unless the topic is a series of light directions or a comparison, in which case preserve the same subject and viewpoint while varying the specific technique). Start with useful construction shapes and finish with a refined sketch, never jump abruptly. Give specific English titles, accessible alt texts, visual instructions for each panel, and useful short explanations, plus a concise introduction and practice tip. Use simple accurate anatomy when relevant; do not imply generative illustrations were physically hand-drawn. Do not copy identifiable existing art, protected characters, or logos; substitute generic original subjects when necessary. Provide a distinct English article title and short cover headline such as How to Draw a Penguin or How to Shade a Bear; neither should state the number of steps. The headline has a maximum of 70 characters and should be easy to read. Supply SEO title under 65 characters, description under 160, and three different truthful Pinterest titles and descriptions. Pinterest titles should lead with the search-friendly subject and may use one relevant emoji. Descriptions should mention the real drawing technique, invite the visitor to view the full guide, and end with 3-4 closely relevant English hashtags, within 350 characters. Avoid repeating the same keyword unnaturally. For lighting or pose references avoid misleading claims. Classify the drawing category and subcategory in English. The subject field defines the common exact pose/composition across all progressive stages. Return only the schema.";
+    $prompt="You are an art teacher and editor of Sophia Art House. Write a short, practical, original drawing tutorial entirely in natural English, even if the topic or notes are in Spanish. The user input only specifies subject, audience and style. Teach exactly ".$s['count']." progressive stages of ONE coherent sketch, with identical subject, pose, viewpoint and proportions throughout (unless the topic is a series of light directions or a comparison, in which case preserve the same subject and viewpoint while varying the specific technique). Start with useful construction shapes and finish with a refined sketch, never jump abruptly. Give specific English titles, accessible alt texts, visual instructions for each panel, and useful short explanations, plus a concise introduction and practice tip. For longer lessons break the construction, refinement, texture and shading into genuinely distinct incremental stages; never pad the sequence with repeated drawings. Keep each visual instruction concise and concrete, and each explanation to one or two useful sentences. Use simple accurate anatomy when relevant; do not imply generative illustrations were physically hand-drawn. Do not copy identifiable existing art, protected characters, or logos; substitute generic original subjects when necessary. Provide a distinct English article title and short cover headline such as How to Draw a Penguin or How to Shade a Bear; neither should state the number of steps. The headline has a maximum of 70 characters and should be easy to read. Supply SEO title under 65 characters, description under 160, and three different truthful Pinterest titles and descriptions. Pinterest titles should lead with the search-friendly subject and may use one relevant emoji. Descriptions should mention the real drawing technique, invite the visitor to view the full guide, and end with 3-4 closely relevant English hashtags, within 350 characters. Avoid repeating the same keyword unnaturally. For lighting or pose references avoid misleading claims. Classify the drawing category and subcategory in English. The subject field defines the common exact pose/composition across all progressive stages. Return only the schema.";
     $payload=['model'=>'gpt-6.1-terra','input'=>[['role'=>'developer','content'=>$prompt],['role'=>'user','content'=>pc_json($s)]],
-        'text'=>['format'=>['type'=>'json_schema','name'=>'drawing_tutorial','strict'=>true,'schema'=>pt_schema()]],'max_output_tokens'=>10000,'store'=>false];
+        'text'=>['format'=>['type'=>'json_schema','name'=>'drawing_tutorial','strict'=>true,'schema'=>pt_schema()]],'max_output_tokens'=>$s['count']>10?16000:10000,'store'=>false];
     $ch=curl_init('https://api.openai.com/v1/responses');
     curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>pc_json($payload),
         CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$ai['key'],'Content-Type: application/json'],CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_TIMEOUT=>150,
@@ -139,18 +139,28 @@ function pt_image_prompt(array $job): string {
         'shading'=>'graphite sketch studies with clearly directional light and realistic tonal values',
         default=>'natural graphite pencil lines and delicate hatching, pale neutral ivory drawing paper, realistic hand-sketched appearance'};
     $animalLayout=pt_design_family($p)==='animal'?'Each animal occupies as much of its cell as the natural pose permits, with about 8% clear padding, no large empty field around the subject, no enclosing rectangle, frame, or box around individual drawings. Make faint early construction strokes readable in graphite.':'Each cell has its drawing wholly within a 12% blank margin on all four edges, at a comparable scale.';
-    $parts=[];foreach($p['steps'] as $i=>$step)$parts[]='Cell '.($i+1).': '.$step['visual'];
-    return "Create ONE original {$w}x{$h} teaching contact sheet. EXACTLY {$cols} equal-width columns and {$rows} equal-height rows, in left-to-right top-to-bottom reading order. {$s['count']} cells. Use very pale neutral ivory paper (near off-white, approximately #EFEAE2), subtle realistic fine-grain sketchbook texture, not yellow, golden, orange, brown, or strongly sepia. All marks are neutral gray graphite, not brown pencil. Keep the same light paper tone in every cell and no text, labels, numbers, arrows, dividers, borders, watermarks or decorative objects. {$animalLayout} Same subject, fixed viewpoint and pose, same silhouette and proportions throughout (except specifically requested technique variations). Each stage logically builds from the previous one, from the simplest forms to the finished drawing. No jumps, no duplicate stages, no overlapping cells. Style: {$style}. Common subject and pose: ".$p['subject'].". Stages: ".implode(' | ',$parts);
+    $parts=[];foreach($p['steps'] as $i=>$step){
+        $label=$s['count']>10?'Row '.(intdiv($i,$cols)+1).', column '.($i%$cols+1).', stage '.($i+1):'Cell '.($i+1);
+        $parts[]=$label.': '.$step['visual'];
+    }
+    $gridInstructions=$s['count']>10?"Every one of the {$rows} rows must contain exactly {$cols} separate drawings; the invisible grid cells must all be filled, each with 512x512 pixels. Do not merge, omit, repeat or span cells.":'';
+    return "Create ONE original {$w}x{$h} teaching contact sheet. EXACTLY {$cols} equal-width columns and {$rows} equal-height rows, in left-to-right top-to-bottom reading order. {$s['count']} cells. {$gridInstructions} Use very pale neutral ivory paper (near off-white, approximately #EFEAE2), subtle realistic fine-grain sketchbook texture, not yellow, golden, orange, brown, or strongly sepia. All marks are neutral gray graphite, not brown pencil. Keep the same light paper tone in every cell and no text, labels, numbers, arrows, dividers, borders, watermarks or decorative objects. {$animalLayout} Same subject, fixed viewpoint and pose, same silhouette and proportions throughout (except specifically requested technique variations). Each stage logically builds from the previous one, from the simplest forms to the finished drawing. No jumps, no duplicate stages, no overlapping cells. Style: {$style}. Common subject and pose: ".$p['subject'].". Stages: ".implode(' | ',$parts);
+}
+function pt_cell_bounds(int $count,int $index): array {
+    [$cols,$rows,$w,$h]=pt_grid($count);
+    if($index<0||$index>=$count)throw new DomainException('Invalid tutorial panel index.');
+    $col=$index%$cols;$row=intdiv($index,$cols);
+    $x0=intdiv($col*$w,$cols);$x1=intdiv(($col+1)*$w,$cols);
+    $y0=intdiv($row*$h,$rows);$y1=intdiv(($row+1)*$h,$rows);
+    return ['x'=>$x0,'y'=>$y0,'width'=>$x1-$x0,'height'=>$y1-$y0];
 }
 function pt_split($sheet,array $job,string $revision): array {
     $s=$job['settings'];$p=$job['plan'];[$cols,$rows,$w,$h]=pt_grid($s['count']);
     if(imagesx($sheet)!==$w||imagesy($sheet)!==$h)throw new DomainException('Unexpected contact sheet dimensions.');
+    if(count($p['steps'])!==$s['count'])throw new DomainException('The tutorial plan has an unexpected number of steps.');
     $drawings=[];
     foreach($p['steps'] as $i=>$step){
-        $col=$i%$cols;$row=intdiv($i,$cols);
-        $x0=(int)floor($col*$w/$cols);$x1=(int)floor(($col+1)*$w/$cols);
-        $y0=(int)floor($row*$h/$rows);$y1=(int)floor(($row+1)*$h/$rows);
-        $ink=0;$crop=imagecrop($sheet,['x'=>$x0,'y'=>$y0,'width'=>$x1-$x0,'height'=>$y1-$y0]);
+        $ink=0;$crop=imagecrop($sheet,pt_cell_bounds($s['count'],$i));
         if(!$crop)throw new DomainException('Could not crop a step.');
         try{
             for($y=0;$y<imagesy($crop);$y+=4)for($x=0;$x<imagesx($crop);$x+=4){
@@ -168,7 +178,7 @@ function pt_generate_art(array $job): void {
     $ai=pinterest_ai_settings();if(!$ai)throw new DomainException('Configure the image API.');
     [$cols,$rows,$w,$h]=pt_grid($job['settings']['count']);
     pinterest_ai_record_attempt();
-    $bytes=pinterest_ai_request($ai,['model'=>PINTEREST_AI_MODEL,'prompt'=>pt_image_prompt($job),'n'=>1,'size'=>$w.'x'.$h,'quality'=>$job['settings']['quality'],'output_format'=>'jpeg','output_compression'=>96]);
+    $bytes=pinterest_ai_request($ai,['model'=>PINTEREST_AI_MODEL,'prompt'=>pt_image_prompt($job),'n'=>1,'size'=>$w.'x'.$h,'quality'=>$job['settings']['quality'],'output_format'=>'jpeg','output_compression'=>$job['settings']['count']>10?90:96]);
     $sheet=imagecreatefromstring($bytes);if(!$sheet)throw new DomainException('The contact sheet could not be decoded.');
     $rev=bin2hex(random_bytes(8));
     try{

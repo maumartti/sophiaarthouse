@@ -69,7 +69,7 @@ try {
     <div class="pc-two">
       <label class="sa-field">Drawing category<select name="category"><option value="auto">Automatic</option><?php foreach(pc_categories() as $value=>$label): ?><option value="<?=e($value)?>"><?=e($label)?></option><?php endforeach; ?></select></label>
       <label class="sa-field">Drawing style<select name="style"><option value="pencil">Graphite pencil</option><option value="technical">Technical anatomy / construction</option><option value="simple">Easy beginner sketch</option><option value="shading">Light and shadow studies</option></select></label>
-      <label class="sa-field">Number of illustrations<select name="count"><option>4</option><option selected>6</option><option>8</option><option>10</option></select></label>
+      <label class="sa-field">Number of illustrations<select name="count"><option>4</option><option selected>6</option><option>8</option><option>10</option><option>15</option><option>20</option></select></label>
       <label class="sa-field">Image quality<select name="quality"><option value="low">Low · faster</option><option value="medium">Medium · balanced</option><option value="high" selected>High · recommended</option></select></label>
     </div>
     <label class="sa-field">Extra instructions (optional)<textarea name="notes" rows="3" maxlength="600" placeholder="e.g. Same pose throughout, detailed graphite shading, no text or step numbers inside the illustrations."></textarea></label>
@@ -148,7 +148,7 @@ try {
   </section>
 </div>
 </div>
-<script src="/admin/pinterest2.js?v=5" defer></script>
+<script src="/admin/pinterest2.js?v=6" defer></script>
 <?php page_end();
 }catch(Throwable $ex){log_failure($ex);http_response_code(500);page_start('Drawing tutorial studio');echo '<h1>Unable to open drawing tutorials</h1><p>Check the application log and server setup.</p>';page_end();}
 

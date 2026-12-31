@@ -5,7 +5,7 @@ require_once dirname(__DIR__).'/app/pinterest-tutorials.php';
 function pt_test(bool $ok,string $message): void {if(!$ok)throw new RuntimeException($message);}
 $s=pt_settings(['topic'=>'Dibujar un pingüino','category'=>'auto','count'=>6,'quality'=>'high','style'=>'pencil','primary'=>'auto','cta'=>'1','border'=>'1']);
 pt_test($s['cta']&&$s['border']&&$s['count']===6,'Settings');
-foreach([4,6,8,10] as $count){[$c,$r,$w,$h]=pt_grid($count);pt_test($c*$r===$count&&$w>0&&$h>0,'Grid '.$count);}
+foreach([4,6,8,10,15,20] as $count){[$c,$r,$w,$h]=pt_grid($count);pt_test($c*$r===$count&&$w>0&&$h>0,'Grid '.$count);}
 try{pt_settings(array_replace($s,['count'=>9]));throw new RuntimeException('Invalid count accepted');}catch(DomainException $e){}
 $p=['title'=>'How to Draw a Penguin','headline'=>'How to Draw a Penguin','excerpt'=>'Learn to sketch a penguin.','seo_title'=>'How to Draw a Penguin','seo_description'=>'A pencil tutorial for beginners.','intro'=>'Start with light shapes.','closing'=>'Practice with another pose.','category'=>'Animals','subcategory'=>'Penguins','subject'=>'A standing penguin in three-quarter view','steps'=>[],'pins'=>[]];
 for($i=0;$i<6;$i++)$p['steps'][]=['title'=>'Stage '.($i+1),'alt'=>'Penguin illustration stage '.($i+1),'visual'=>'Add the next feature','paragraph'=>'Draw lightly and compare proportions.'];
@@ -23,9 +23,34 @@ pt_test(count($images)===8&&isset($images[$sheet],$images[$preview]),'Article in
 foreach($images as $image)pt_test(!$image['download'],'Tutorial images do not use coloring page download buttons');
 pt_test(str_contains(pt_image_prompt($job),'EXACTLY 2 equal-width columns and 3 equal-height rows'),'Ordered image prompt');
 pt_test(count(pt_designs())===8,'Eight original cover templates');
+// Longer tutorials have a real 512x512 cell per stage, not fewer or smaller steps.
+foreach([15=>[3,5,1536,2560],20=>[4,5,2048,2560]] as $count=>$expected){
+    $longSettings=pt_settings(array_replace($s,['count'=>$count]));
+    pt_test($longSettings['count']===$count,'Accept '.$count.' steps');
+    [$cols,$rows,$w,$h]=pt_grid($count);
+    pt_test([$cols,$rows,$w,$h]===$expected,'Large sheet '.$count);
+    pt_test(pinterest_ai_output_dimensions($w.'x'.$h)===[$w,$h],'API dimensions '.$count);
+    for($i=0;$i<$count;$i++){
+        $bounds=pt_cell_bounds($count,$i);
+        pt_test($bounds===['x'=>($i%$cols)*512,'y'=>intdiv($i,$cols)*512,'width'=>512,'height'=>512],'Cell '.$i.' of '.$count);
+    }
+    $longPlan=$p;$longPlan['steps']=[];
+    for($i=0;$i<$count;$i++)$longPlan['steps'][]=array_replace($p['steps'][0],['title'=>'Stage '.($i+1),'alt'=>'Illustration stage '.($i+1)]);
+    $longPlan=pt_validate_plan($longPlan,$longSettings);
+    $longSteps=[];foreach($longPlan['steps'] as $i=>$step){$step['path']='/uploads/blog/'.str_pad((string)$i,32,'0',STR_PAD_LEFT).'.jpg';$longSteps[]=$step;}
+    $longJob=['settings'=>$longSettings,'plan'=>$longPlan,'artwork'=>['steps'=>$longSteps,'sheet'=>$sheet]];
+    $longImages=blog_content_images(pt_content($longJob,$preview));
+    pt_test(count($longImages)===$count+2,'Every illustration appears in article '.$count);
+    pt_test(str_contains(pt_image_prompt($longJob),'stage '.$count.':'),'Last real stage in prompt '.$count);
+    $cover=pta_cover_payload($longJob,'vintage-animal',$longSettings);
+    pt_test(str_contains($cover['prompt'],'in '.$count.' Easy Steps')&&str_contains($cover['prompt'],'six real representative stages')&&$cover['size']==='1024x1536','Compact reference, true step count and fixed cover dimensions '.$count);
+    $samples=ptv_samples($count,6,true);
+    pt_test(count($samples)===6&&$samples[0]===0&&$samples[5]===$count-1,'Six true previews '.$count);
+}
 if(function_exists('imagecreatetruecolor')){
-    foreach([[1024,1536],[1536,1024],[1024,1024]] as [$w,$h]){
-        $im=imagecreatetruecolor($w,$h);ob_start();imagejpeg($im);$bytes=ob_get_clean();imagedestroy($im);
+    foreach([[1024,1536],[1536,1024],[1024,1024],[1536,2560],[2048,2560]] as [$w,$h]){
+        $im=imagecreatetruecolor($w,$h);if($w===2048&&$h===2560){imagefill($im,0,0,imagecolorallocate($im,239,234,227));ptv_neutralize_sheet($im);}
+        ob_start();imagejpeg($im);$bytes=ob_get_clean();imagedestroy($im);
         pt_test(pinterest_ai_decode(['data'=>[['b64_json'=>base64_encode($bytes)]]],$w,$h)===$bytes,'Image decode '.$w.'x'.$h);
     }
 }

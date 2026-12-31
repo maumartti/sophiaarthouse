@@ -21,7 +21,9 @@
     form.elements.cta_text.disabled=!c;
     const ai=form.elements.cover_mode.value==='ai';
     form.elements.cover_quality.disabled=!ai;
-    $('pt-request-summary').textContent=ai?'1 text request + 1 illustration sheet request + 3 AI cover requests (4 image requests total).':'1 text request + 1 illustration sheet request. Three covers composed locally.';
+    const count=Number(form.elements.count.value);
+    const note=count>10?' '+count+' steps use a larger illustration sheet (512 × 512 px per step); this may cost more than a shorter lesson. Cover size is unchanged.':'';
+    $('pt-request-summary').textContent=(ai?'1 text request + 1 illustration sheet request + 3 AI cover requests (4 image requests total).':'1 text request + 1 illustration sheet request. Three covers composed locally.')+note;
   }
   form.addEventListener('input',preview);preview();
   async function request(action,id,fields={}){

@@ -6,7 +6,7 @@ declare(strict_types=1);
 // luminance detail, shading and grain. No API call or stored source is changed.
 function ptv_neutralize_sheet($sheet): void {
     $w=imagesx($sheet);$h=imagesy($sheet);
-    if($w<1||$h<1||$w*$h>4000000)throw new DomainException('Invalid drawing sheet dimensions.');
+    if($w<1||$h<1||$w*$h>5242880)throw new DomainException('Invalid drawing sheet dimensions.');
     if(!imageistruecolor($sheet)&&!imagepalettetotruecolor($sheet))throw new DomainException('Could not prepare drawing sheet.');
     $luma=static function(int $rgb): int {
         return (54*(($rgb>>16)&255)+183*(($rgb>>8)&255)+19*($rgb&255))>>8;
