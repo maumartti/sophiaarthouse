@@ -1,0 +1,33 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli')exit(1);
+require_once dirname(__DIR__).'/app/pinterest-tutorials.php';
+function pt_test(bool $ok,string $message): void {if(!$ok)throw new RuntimeException($message);}
+$s=pt_settings(['topic'=>'Dibujar un pingüino','category'=>'auto','count'=>6,'quality'=>'high','style'=>'pencil','primary'=>'auto','cta'=>'1','border'=>'1']);
+pt_test($s['cta']&&$s['border']&&$s['count']===6,'Settings');
+foreach([4,6,8,10] as $count){[$c,$r,$w,$h]=pt_grid($count);pt_test($c*$r===$count&&$w>0&&$h>0,'Grid '.$count);}
+try{pt_settings(array_replace($s,['count'=>9]));throw new RuntimeException('Invalid count accepted');}catch(DomainException $e){}
+$p=['title'=>'How to Draw a Penguin','headline'=>'How to Draw a Penguin','excerpt'=>'Learn to sketch a penguin.','seo_title'=>'How to Draw a Penguin','seo_description'=>'A pencil tutorial for beginners.','intro'=>'Start with light shapes.','closing'=>'Practice with another pose.','category'=>'Animals','subcategory'=>'Penguins','subject'=>'A standing penguin in three-quarter view','steps'=>[],'pins'=>[]];
+for($i=0;$i<6;$i++)$p['steps'][]=['title'=>'Stage '.($i+1),'alt'=>'Penguin illustration stage '.($i+1),'visual'=>'Add the next feature','paragraph'=>'Draw lightly and compare proportions.'];
+for($i=0;$i<3;$i++)$p['pins'][]=['title'=>'How to Draw a Penguin','description'=>'Explore the complete drawing tutorial.'];
+$plan=pt_validate_plan($p,$s);pt_test(count($plan['steps'])===6&&count($plan['pins'])===3,'Plan counts');
+pt_test($plan['category']==='Animals','Automatic category');
+pt_test(pt_validate_plan($p,array_replace($s,['category'=>'Education']))['category']==='Education','Explicit category');
+try{pt_validate_plan(array_replace($p,['headline'=>'Penguin in 6 Easy Steps']),$s);throw new RuntimeException('A numbered cover title was accepted');}catch(DomainException $e){}
+try{pt_validate_plan(array_replace($p,['steps'=>array_slice($p['steps'],0,5)]),$s);throw new RuntimeException('Incomplete plan accepted');}catch(DomainException $e){}
+$steps=[];foreach($plan['steps'] as $i=>$step){$step['path']='/uploads/blog/'.str_pad((string)$i,32,'0',STR_PAD_LEFT).'.jpg';$steps[]=$step;}
+$sheet='/uploads/blog/'.str_repeat('a',32).'.jpg';$preview='/uploads/blog/'.str_repeat('b',32).'.jpg';
+$job=['settings'=>$s,'plan'=>$plan,'artwork'=>['steps'=>$steps,'sheet'=>$sheet]];
+$body=pt_content($job,$preview);$images=blog_content_images($body);
+pt_test(count($images)===8&&isset($images[$sheet],$images[$preview]),'Article includes each step, complete reference and alternate covers');
+foreach($images as $image)pt_test(!$image['download'],'Tutorial images do not use coloring page download buttons');
+pt_test(str_contains(pt_image_prompt($job),'EXACTLY 2 equal-width columns and 3 equal-height rows'),'Ordered image prompt');
+pt_test(count(pt_designs())===3,'Three original cover templates');
+if(function_exists('imagecreatetruecolor')){
+    foreach([[1024,1536],[1536,1024],[1024,1024]] as [$w,$h]){
+        $im=imagecreatetruecolor($w,$h);ob_start();imagejpeg($im);$bytes=ob_get_clean();imagedestroy($im);
+        pt_test(pinterest_ai_decode(['data'=>[['b64_json'=>base64_encode($bytes)]]],$w,$h)===$bytes,'Image decode '.$w.'x'.$h);
+    }
+}
+if(function_exists('imagettfbbox'))pt_test(str_contains(pt_title_svg('How to Draw a Penguin','#302d29'),'<text'),'SVG headline');
+echo "Pinterest 2 tests passed (no API requests or database writes).\n";

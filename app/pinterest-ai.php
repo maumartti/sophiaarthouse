@@ -154,13 +154,13 @@ function pinterest_ai_payload(string $theme, string $subject, string $quality, s
     ];
 }
 
-function pinterest_ai_decode(array $response): string {
+function pinterest_ai_decode(array $response,int $width=1024,int $height=1536): string {
     $encoded=$response['data'][0]['b64_json']??null;
     if (!is_string($encoded) || strlen($encoded)>8*1024*1024) throw new DomainException('The image API did not return a usable JPEG.');
     $bytes=base64_decode($encoded,true);
     if ($bytes===false || strlen($bytes)>5*1024*1024) throw new DomainException('The generated image exceeds the upload limit.');
     $info=@getimagesizefromstring($bytes);
-    if (!$info || ($info['mime']??'')!=='image/jpeg' || $info[0]!==1024 || $info[1]!==1536) {
+    if (!$info || ($info['mime']??'')!=='image/jpeg' || $info[0]!==$width || $info[1]!==$height) {
         throw new DomainException('The image API returned an unexpected file format or size.');
     }
     return $bytes;
@@ -190,7 +190,8 @@ function pinterest_ai_request(array $settings,array $payload): string {
     if (!is_string($body) || strlen($body)>9*1024*1024) throw new DomainException('Image API response too large.');
     $data=json_decode($body,true);
     if (!is_array($data)) throw new DomainException('Image API returned an invalid response.');
-    return pinterest_ai_decode($data);
+    [$width,$height]=match($payload['size']??'1024x1536'){'1536x1024'=>[1536,1024],'1024x1024'=>[1024,1024],default=>[1024,1536]};
+    return pinterest_ai_decode($data,$width,$height);
 }
 
 function pinterest_ai_atomic_write(string $dir,string $name,string $contents,int $mode): void {
@@ -348,3 +349,4 @@ function pinterest_ai_gallery(?array $settings): array {
     }
     return $rows;
 }
+

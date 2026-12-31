@@ -45,7 +45,7 @@ try {
 ?>
 <link rel="stylesheet" href="/admin/pinterest-collections.css?v=6">
 <nav class="sa-nav">
-    <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a class="active" href="/admin/pinterest.php">Pinterest</a>
+    <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a class="active" href="/admin/pinterest.php">Pinterest</a><a href="/admin/pinterest2.php">Pinterest 2</a>
 </nav>
 <div class="pc-heading"><div><h1>Collection studio</h1><p>Create coloring collections, articles and Pinterest covers in one place.</p></div><a class="sa-button secondary" href="/admin/pinterest.php?mode=planner">Open Pinterest planner</a></div>
 <?php if($errors): ?><div class="sa-message" role="alert"><strong>Setup required</strong><ul><?php foreach($errors as $error): ?><li><?=e($error)?></li><?php endforeach; ?></ul></div><?php endif; ?>
@@ -157,3 +157,4 @@ try {
 <script src="/admin/pinterest-collections.js?v=5" defer></script>
 <?php page_end();
 }catch(Throwable $ex){service_error($ex);}
+

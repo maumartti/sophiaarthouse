@@ -11,17 +11,21 @@ function blog_promotion_manifest(array $post): ?array {
     }
     // Studio collections persist their promotions with the article ID, so slug edits do not break covers.
     if(empty($post['id']))return null;
-    try {
-        $json=q('SELECT manifest_json FROM pinterest_collections WHERE post_id=?',[(int)$post['id']])->fetchColumn();
-        if(!is_string($json))return null;
-        $data=json_decode($json,true);
-        if(!is_array($data)||!isset($data['pinterest_covers']))return null;
-        $data['slug']=$post['slug'];
-        return $data;
-    }catch(PDOException $ex){
-        if((string)$ex->getCode()==='42S02'||(int)($ex->errorInfo[1]??0)===1146)return null;
-        throw $ex;
+    // Two independent studios share the same published cover library.
+    foreach(['pinterest_collections','pinterest_tutorials'] as $table){
+        try {
+            $json=q("SELECT manifest_json FROM {$table} WHERE post_id=?",[(int)$post['id']])->fetchColumn();
+            if(!is_string($json))continue;
+            $data=json_decode($json,true);
+            if(!is_array($data)||!isset($data['pinterest_covers']))continue;
+            $data['slug']=$post['slug'];
+            return $data;
+        }catch(PDOException $ex){
+            if((string)$ex->getCode()==='42S02'||(int)($ex->errorInfo[1]??0)===1146)continue;
+            throw $ex;
+        }
     }
+    return null;
 }
 function blog_promotion_pack(array $manifest): string {
     $path=$manifest['pack_path']??'';
@@ -50,3 +54,4 @@ function blog_promotion_covers(array $manifest,array $post,string $url): string 
     }
     return $items===''?'':'<section aria-label="Pinterest covers" style="padding:20px 0;border-top:1px solid #ddd;margin:28px 0"><h2>Pinterest covers</h2><p style="font-size:13px">Administrator only · Each pin points to this article.</p><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">'.$items.'</div></section>';
 }
+

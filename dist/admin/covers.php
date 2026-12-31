@@ -83,7 +83,7 @@ try {
         <a href="/admin/?tab=newsletter">Newsletter</a>
         <a href="/admin/drawing-library.php">Drawing library</a>
         <a class="active" href="/admin/covers.php" aria-current="page">Covers</a>
-        <a href="/admin/pinterest.php">Pinterest</a>
+        <a href="/admin/pinterest.php">Pinterest</a><a href="/admin/pinterest2.php">Pinterest 2</a>
     </nav>
     <div class="cover-heading"><h1>Covers</h1><p>Promotional covers and article cover images from published blog posts.</p></div>
     <?php message($notice);message($error,'error'); ?>
@@ -162,6 +162,7 @@ try {
     <script src="/admin/covers.js?v=5" defer></script>
     <?php page_end();
 }catch(Throwable $ex){service_error($ex);}
+
 
 
 

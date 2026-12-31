@@ -120,7 +120,7 @@ try {
         <a href="/admin/?tab=newsletter">Newsletter</a>
         <a href="/admin/drawing-library.php">Drawing library</a>
         <a href="/admin/covers.php">Covers</a>
-        <a class="active" href="/admin/pinterest.php?mode=planner">Pinterest</a>
+        <a class="active" href="/admin/pinterest.php?mode=planner">Pinterest</a><a href="/admin/pinterest2.php">Pinterest 2</a>
     </nav>
     <div class="pin-heading">
         <div><h1>Pinterest planner</h1><p>Prepare up to seven Pins per day. Each Pin gets a relevant board and scheduled date in your Pinterest CSV.</p></div>
@@ -234,4 +234,5 @@ try {
 } catch (Throwable $ex) {
     service_error($ex);
 }
+
 
