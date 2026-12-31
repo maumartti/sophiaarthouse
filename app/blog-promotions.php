@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/pinterest-metadata.php';
 
 // Optional per-article metadata. Existing articles without a manifest are unchanged.
 function blog_promotion_manifest(array $post): ?array {
@@ -46,12 +47,12 @@ function blog_promotion_covers(array $manifest,array $post,string $url): string 
         $path=$pin['image']??'';
         $id=$pin['id']??'';
         if(!is_string($path)||cover_url($path)!==$path||!is_file(dirname(__DIR__).'/dist'.$path)||!is_string($id)||!preg_match('/^[a-z0-9_-]+$/D',$id)) continue;
-        $title=(string)($pin['title']??$post['title']);
-        $description=(string)($pin['description']??'');
-        $dest=$url.'?'.http_build_query(['utm_source'=>'pinterest','utm_medium'=>'organic','utm_campaign'=>(string)($manifest['pinterest_campaign']??$post['slug']),'utm_content'=>$id],'','&',PHP_QUERY_RFC3986);
-        $share='https://www.pinterest.com/pin/create/button/?'.http_build_query(['url'=>$dest,'media'=>site_url($path),'title'=>$title,'description'=>mb_substr($title.' — '.$description,0,500)],'','&',PHP_QUERY_RFC3986);
-        $items.='<div style="width:140px;max-width:100%"><img src="'.e($path).'" alt="'.e($pin['alt']??$title).'" width="120" height="180" loading="lazy" data-pin-nopin="true" style="width:120px;height:180px;object-fit:cover;border-radius:6px"><p style="font-size:12px;line-height:1.35;margin:5px 0">'.e($title).'</p><a href="'.e($share).'" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:7px 10px;border-radius:6px;background:#bd0022;color:#fff;text-decoration:none;font-size:13px;font-weight:bold">Save on Pinterest</a></div>';
+        $meta=pinmeta_format($post,['alt'=>$pin['alt']??''],$pin);
+        $dest=pinmeta_destination($url,(string)($manifest['pinterest_campaign']??$post['slug']),$id);
+        $share=pinmeta_share_url($dest,site_url($path),$meta);
+        $items.='<div style="width:200px;max-width:100%"><img src="'.e($path).'" alt="'.e($pin['alt']??$meta['title']).'" width="120" height="180" loading="lazy" data-pin-nopin="true" style="width:120px;height:180px;object-fit:cover;border-radius:6px"><p style="font-size:12px;line-height:1.35;margin:5px 0">'.e($meta['title']).'</p>'.pinmeta_admin_actions($meta,$share).'</div>';
     }
     return $items===''?'':'<section aria-label="Pinterest covers" style="padding:20px 0;border-top:1px solid #ddd;margin:28px 0"><h2>Pinterest covers</h2><p style="font-size:13px">Administrator only · Each pin points to this article.</p><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">'.$items.'</div></section>';
 }
+
 

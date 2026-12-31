@@ -32,9 +32,9 @@ function cover_library_items(array $post): array {
         if(!cover_library_valid_path($path)||!is_string($id)||!preg_match('/^[a-z0-9_-]+$/D',$id))continue;
         $key=cover_library_key($path);
         if(isset($items[$key]))continue;
-        $title=(string)($pin['title']??$post['title']);
-        $description=(string)($pin['description']??$post['excerpt']??'');
-        $dest=$url.'?'.http_build_query(['utm_source'=>'pinterest','utm_medium'=>'organic','utm_campaign'=>(string)($manifest['pinterest_campaign']??$post['slug']),'utm_content'=>$id],'','&',PHP_QUERY_RFC3986);
+        $meta=pinmeta_format($post,['alt'=>$pin['alt']??''],$pin);
+        $title=$meta['title'];$description=$meta['description'];
+        $dest=pinmeta_destination($url,(string)($manifest['pinterest_campaign']??$post['slug']),$id);
         $items[$key]=['key'=>$key,'image'=>$path,'title'=>$title,'alt'=>(string)($pin['alt']??$title),'description'=>$description,'destination'=>$dest,'kind'=>'Pinterest cover'];
     }
     // Include the main article image when it is not already one of its variants.
@@ -42,18 +42,16 @@ function cover_library_items(array $post): array {
     if(cover_library_valid_path($path)){
         $key=cover_library_key($path);
         if(!isset($items[$key])){
-            $dest=$url.'?'.http_build_query(['utm_source'=>'pinterest','utm_medium'=>'organic','utm_campaign'=>$post['slug'],'utm_content'=>'article_cover'],'','&',PHP_QUERY_RFC3986);
-            $items[$key]=['key'=>$key,'image'=>$path,'title'=>(string)$post['title'],'alt'=>(string)(($post['cover_alt']??'')?:$post['title']),'description'=>(string)($post['excerpt']??''),'destination'=>$dest,'kind'=>'Article cover'];
+            $dest=pinmeta_destination($url,$post['slug'],'article_cover');
+            $meta=pinmeta_format($post,['alt'=>$post['cover_alt']??''],['title'=>$post['title'],'description'=>$post['excerpt']??'']);
+            $items[$key]=['key'=>$key,'image'=>$path,'title'=>$meta['title'],'alt'=>(string)(($post['cover_alt']??'')?:$post['title']),'description'=>$meta['description'],'destination'=>$dest,'kind'=>'Article cover'];
         }
     }
     foreach($items as &$item){
         $item['post_id']=(int)$post['id'];
         $item['post_title']=(string)$post['title'];
         $item['article_url']=$url;
-        $item['share_url']='https://www.pinterest.com/pin/create/button/?'.http_build_query([
-            'url'=>$item['destination'],'media'=>site_url($item['image']),'title'=>$item['title'],
-            'description'=>mb_substr($item['title'].($item['description']!==''?' — '.$item['description']:''),0,500)
-        ],'','&',PHP_QUERY_RFC3986);
+        $item['share_url']=pinmeta_share_url($item['destination'],site_url($item['image']),$item);
     }
     unset($item);
     return $items;
@@ -168,4 +166,5 @@ function cover_library_matches(array $item,string $status,int $article,string $s
 function cover_library_used_label(?string $usedAt): string {
     return $usedAt===null?'':'Used '.(new DateTimeImmutable($usedAt,new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Cancun'))->format('M j, Y · H:i').' (Cancún)';
 }
+
 

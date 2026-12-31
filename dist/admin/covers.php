@@ -76,6 +76,7 @@ try {
     page_start('Covers');
     ?>
     <link rel="stylesheet" href="/admin/covers.css?v=3">
+    <link rel="stylesheet" href="/assets/pin-metadata.css?v=1">
     <nav class="sa-nav">
         <a href="/admin/">Overview</a>
         <a href="/admin/?tab=posts">Blog posts</a>
@@ -142,6 +143,7 @@ try {
                 <?php endif; ?>
                 <div class="cover-actions">
                     <a class="cover-pin" href="<?=e($item['share_url'])?>" target="_blank" rel="noopener noreferrer">Save on Pinterest</a>
+                    <?=pinmeta_admin_actions($item,$item['share_url'],false)?>
                     <?php if($ready): ?>
                         <form class="cover-status-form" method="post" action="<?=e($link(['page'=>$page]))?>">
                             <?=csrf_field()?><input type="hidden" name="post_id" value="<?=(int)$item['post_id']?>">
@@ -160,8 +162,10 @@ try {
         </nav>
     <?php endif; ?>
     <script src="/admin/covers.js?v=5" defer></script>
+    <script src="/assets/pin-metadata.js?v=1" defer></script>
     <?php page_end();
 }catch(Throwable $ex){service_error($ex);}
+
 
 
 

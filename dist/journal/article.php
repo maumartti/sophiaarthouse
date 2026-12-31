@@ -27,37 +27,42 @@ try {
     $schema=['@context'=>'https://schema.org','@type'=>'BlogPosting','headline'=>$post['title'],'description'=>$desc,'image'=>$schemaImages,'datePublished'=>str_replace(' ','T',$post['published_at']).'Z','dateModified'=>str_replace(' ','T',$post['updated_at']).'Z','inLanguage'=>$lang,'author'=>['@type'=>'Organization','name'=>'Sophia Art House'],'publisher'=>['@type'=>'Organization','name'=>'Sophia Art House'],'mainEntityOfPage'=>$url];
     $head='<!doctype html><html lang="'.e($lang).'"><head>'.analytics_head().'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.e($title).' | Sophia Art House</title><meta name="description" content="'.e($desc).'"><meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="'.e($url).'">'.$alternate.'<meta property="og:type" content="article"><meta property="og:title" content="'.e($title).'"><meta property="og:description" content="'.e($desc).'"><meta property="og:image" content="'.e($image).'"><meta property="og:url" content="'.e($url).'"><link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/backend.css"><script type="application/ld+json">'.json_encode($schema,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).'</script></head>';
     $body='<main id="main"><article class="main-width article-page"><nav class="breadcrumbs"><a href="'.e(journal_url($lang)).'">Journal</a><span>/</span><span>'.e($post['title']).'</span></nav><div class="article-lead"><p class="eyebrow">'.e($post['category_name']??'Journal').'</p><h1>'.e($post['title']).'</h1><p>'.e($post['excerpt']).'</p><p class="article-byline">Sophia Art House · <time datetime="'.e(substr($post['published_at'],0,10)).'">'.e(substr($post['published_at'],0,10)).'</time></p></div>'.$coverMarkup.'<div class="prose article-body">'.$packMarkup.render_blog_content($content,$hasPack?$anchor:null).($hasPack?'<p><a class="sa-button" href="#'.e($anchor).'">Get the complete free printable set</a></p>':'').'<p><a class="button" href="'.e(journal_url($lang)).'">More from the Journal</a></p></div></article></main>';
-    // Give every image its own Pinterest description; keep the article destination and analytics attribution.
-    $pinUrl=$url.(str_contains($url,'?')?'&':'?').'utm_source=pinterest&utm_medium=social';
-    $pinDetails=[];
-    $sectionText='';
-    foreach (preg_split('/\r\n|\r|\n/', $content) as $line) {
-        $line=trim($line);
-        if ($img=blog_inline_image($line)) {
-            $pinDetails[$img['path']]=$sectionText;
-            $sectionText='';
-        } elseif (preg_match('/^#{2,3}\s+/', $line)) {
-            $sectionText='';
-        } elseif ($line!=='' && !preg_match('/^[-*]\s+/', $line)) {
-            // Use the nearby editorial copy when present, without Markdown formatting.
-            $sectionText=preg_replace('/\[([^\]]+)\]\([^)]*\)/', '$1', str_replace('**','',$line));
-        }
+    $promotion=blog_promotion_manifest($post);
+    $pinDetails=pinmeta_inline_details($content);
+    $pinVariants=[];
+    foreach($promotion['pinterest_covers']??[] as $variant){
+        if(is_array($variant)&&isset($variant['image'])&&is_string($variant['image']))$pinVariants[$variant['image']]=$variant;
     }
-    $body=preg_replace_callback('~<img\b[^>]*>~i', static function(array $m) use ($pinUrl,$pinDetails,$title,$desc,$coverPath): string {
+    $pinAdmin=false;
+    if(isset($_COOKIE['sophia_session'])){
+        $pinUser=current_user();$pinAdmin=$pinUser&&($pinUser['role']??'')==='admin';
+    }
+    if($pinAdmin)$head=str_replace('</head>','<link rel="stylesheet" href="/assets/pin-metadata.css?v=1"><script src="/assets/pin-metadata.js?v=1" defer></script></head>',$head);
+    $body=preg_replace_callback('~<img\b[^>]*>~i',static function(array $m)use($url,$post,$pinDetails,$coverPath,$pinVariants,$promotion,$pinAdmin,$lang):string{
         $tag=$m[0];
-        $decode=static fn(string $value): string => html_entity_decode($value,ENT_QUOTES|ENT_HTML5,'UTF-8');
+        $decode=static fn(string $value):string=>html_entity_decode($value,ENT_QUOTES|ENT_HTML5,'UTF-8');
         $alt=preg_match('~\salt="([^"]*)"~i',$tag,$match)?trim($decode($match[1])):'';
         $path=preg_match('~\ssrc="([^"]*)"~i',$tag,$match)?$decode($match[1]):'';
-        $parts=[];
-        foreach ([$alt, $path===$coverPath?$desc:($pinDetails[$path]??''), $title] as $value) {
-            $value=trim(preg_replace('/\s+/u',' ',(string)$value)??'');
-            if ($value!=='' && !in_array($value,$parts,true)) $parts[]=$value;
+        if($path===''||cover_url($path)!==$path||($path!==$coverPath&&!isset($pinDetails[$path])))return $tag;
+        // The paired collage is for display, not a fourth pin; individual full-size versions
+        // remain shareable through the administrator's Pinterest cover section.
+        if(($promotion['thumbnail_pair']??null)===$path)return '<img data-pin-nopin="true"'.substr($tag,4);
+        $details=$pinDetails[$path]??['alt'=>$alt];
+        $variant=$pinVariants[$path]??[];
+        if($path===$coverPath&&!$variant)$variant=['title'=>$post['title'],'description'=>$post['excerpt']??''];
+        $pin=pinmeta_format($post,$details,$variant);
+        // Existing translated articles retain their own language; English tutorials and
+        // coloring posts use the English Pinterest copy.
+        if($lang!=='en'){
+            $pin['title']=pinmeta_limit(pinmeta_text($post['title']),100);
+            $pin['description']=pinmeta_limit(implode(' — ',array_filter([$alt,$details['paragraph']??$post['excerpt'],$post['title']])),500);
         }
-        $description=implode(' — ',$parts);
-        if (mb_strlen($description,'UTF-8')>500) $description=mb_substr($description,0,499,'UTF-8').'…';
-        return '<img data-pin-url="'.e($pinUrl).'" data-pin-description="'.e($description).'"'.substr($tag,4);
+        $id=$path===$coverPath?'article_cover':'image-'.substr(hash('sha256',$path),0,12);
+        if(is_string($variant['id']??null)&&preg_match('/^[a-z0-9_-]+$/D',$variant['id']))$id=$variant['id'];
+        $destination=pinmeta_destination($url,(string)($promotion['pinterest_campaign']??$post['slug']),$id);
+        $image='<img data-pin-url="'.e($destination).'" data-pin-description="'.e($pin['description']).'"'.substr($tag,4);
+        return $image.($pinAdmin?pinmeta_admin_actions($pin,pinmeta_share_url($destination,site_url($path),$pin)):'');
     },$body)??$body;
-    $promotion=blog_promotion_manifest($post);
     if($promotion!==null){
         $extra=blog_promotion_pack($promotion).blog_promotion_covers($promotion,$post,$url);
         $body=str_replace('</article></main>',$extra.'</article></main>',$body);
@@ -65,6 +70,7 @@ try {
     $template=blog_template($lang);
     $template=preg_replace('~^.*?</head>~s', '',$template,1);
     $template=preg_replace_callback('~<main id="main">.*?</main>~s',fn()=>$body,$template,1);
-    header(($hasPack||$promotion!==null)?'Cache-Control: private, no-store':'Cache-Control: public, max-age=120');echo $head.$template;
+    header(($hasPack||$promotion!==null||isset($_COOKIE['sophia_session']))?'Cache-Control: private, no-store':'Cache-Control: public, max-age=120');echo $head.$template;
 } catch(Throwable $ex){service_error($ex);}
+
 
