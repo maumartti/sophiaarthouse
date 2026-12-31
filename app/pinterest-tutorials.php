@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/pinterest-collections.php';
 require_once __DIR__.'/pinterest-tutorial-vintage.php';
+require_once __DIR__.'/pinterest-tutorial-ai-covers.php';
 
 function pt_ready(): bool {
     try {q('SELECT 1 FROM pinterest_tutorials LIMIT 1');return true;}
@@ -64,7 +65,8 @@ function pt_settings(array $in): array {
     $s=['topic'=>pc_text($in['topic']??'',120),'category'=>pc_text($in['category']??'auto',100),
         'notes'=>pc_text($in['notes']??'',600),'count'=>(int)($in['count']??0),'quality'=>$in['quality']??'',
         'style'=>$in['style']??'','primary'=>$in['primary']??'auto','cta'=>($in['cta']??'')==='1',
-        'cta_text'=>$in['cta_text']??'tutorial','border'=>($in['border']??'')==='1'];
+        'cta_text'=>$in['cta_text']??'tutorial','border'=>($in['border']??'')==='1',
+        'cover_mode'=>pta_cover_mode($in['cover_mode']??'local'),'cover_quality'=>pta_cover_quality($in['cover_quality']??'medium')];
     if(mb_strlen($s['topic'])<3||!in_array($s['count'],[4,6,8,10],true)||!in_array($s['quality'],['low','medium','high'],true)
         ||!in_array($s['style'],['pencil','technical','simple','shading'],true)
         ||!in_array($s['category'],array_merge(['auto'],array_keys(pc_categories())),true)
@@ -258,7 +260,7 @@ function pt_generate_covers(array $job,?string $primary=null,?bool $cta=null): v
     if($job['post_id']||empty($job['artwork']['steps']))throw new DomainException('Create the drawing sheet first.');
     $primary=$primary??$job['settings']['primary']??'auto';
     if(!in_array($primary,array_merge(['auto'],array_keys(pt_designs())),true))throw new DomainException('Choose a valid cover design.');
-    $job['settings']['primary']=$primary;
+    $job['settings']['primary']=$primary;$job['settings']['cover_mode']='local';
     if($cta!==null)$job['settings']['cta']=$cta;
     $colors=[['#efeae2','#34312d','#a49989'],['#efeae2','#302f2c','#93978b'],['#efeae2','#35322f','#a79b94'],['#efeae2','#302f2d','#aaa5a0']];
     shuffle($colors);$pins=[];$rev=$job['artwork']['revision'].'-'.bin2hex(random_bytes(4));
@@ -293,6 +295,7 @@ function pt_content(array $job,string $previews): string {
 }
 function pt_finish(array $job,string $primary,bool $reviewed): void {
     if($job['post_id'])return;
+    if(!empty($job['manifest']['cover_batch']))throw new DomainException('Finish or replace the pending AI covers first.');
     if(!$reviewed)throw new DomainException('Review the sheet and the individual steps before creating the draft.');
     $pins=$job['manifest']['pinterest_covers']??[];if(count($pins)!==3)throw new DomainException('Compose the three covers first.');
     if(!isset(pt_designs()[$primary]))throw new DomainException('Choose a primary cover.');
@@ -314,8 +317,9 @@ function pt_finish(array $job,string $primary,bool $reviewed): void {
 }
 function pt_state(array $job): array {
     $post=pc_post($job);if($post)$post['url']=site_url(post_url($post));
+    $batch=$job['manifest']['cover_batch']??null;
     return ['id'=>$job['id'],'settings'=>$job['settings'],'planned'=>!empty($job['plan']),'plan'=>$job['plan'],'artwork'=>$job['artwork'],
-        'covers'=>$job['manifest']['pinterest_covers']??[],'post'=>$post];
+        'covers'=>$job['manifest']['pinterest_covers']??[],'cover_batch'=>$batch?['done'=>count($batch['pins']),'settings'=>$batch['settings']]:null,'post'=>$post];
 }
 function pt_save(array $job,array $in,bool $publish): void {
     $post=pc_post($job);if(!$post||$post['status']!=='draft')throw new DomainException('Edit existing published posts in Blog posts.');
@@ -340,4 +344,5 @@ function pt_save(array $job,array $in,bool $publish): void {
         q('UPDATE pinterest_tutorials SET manifest_json=? WHERE id=?',[pc_json($manifest),$job['id']]);$db->commit();
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
+
 

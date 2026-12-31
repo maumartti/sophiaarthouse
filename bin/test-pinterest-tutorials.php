@@ -22,7 +22,7 @@ $body=pt_content($job,$preview);$images=blog_content_images($body);
 pt_test(count($images)===8&&isset($images[$sheet],$images[$preview]),'Article includes each step, complete reference and alternate covers');
 foreach($images as $image)pt_test(!$image['download'],'Tutorial images do not use coloring page download buttons');
 pt_test(str_contains(pt_image_prompt($job),'EXACTLY 2 equal-width columns and 3 equal-height rows'),'Ordered image prompt');
-pt_test(count(pt_designs())===3,'Three original cover templates');
+pt_test(count(pt_designs())===8,'Eight original cover templates');
 if(function_exists('imagecreatetruecolor')){
     foreach([[1024,1536],[1536,1024],[1024,1024]] as [$w,$h]){
         $im=imagecreatetruecolor($w,$h);ob_start();imagejpeg($im);$bytes=ob_get_clean();imagedestroy($im);
@@ -31,3 +31,4 @@ if(function_exists('imagecreatetruecolor')){
 }
 if(function_exists('imagettfbbox'))pt_test(str_contains(pt_title_svg('How to Draw a Penguin','#302d29'),'<text'),'SVG headline');
 echo "Pinterest 2 tests passed (no API requests or database writes).\n";
+

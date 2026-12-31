@@ -16,11 +16,15 @@ try {
                 if($action==='next'){
                     if($job['post_id'])return $job;
                     pt_assert_ready();
-                    $stage=!$job['plan']?'plan':(!$job['artwork']?'art':(empty($job['manifest']['pinterest_covers'])?'covers':'ready'));
+                    $stage=!$job['plan']?'plan':(!$job['artwork']?'art':(!empty($job['manifest']['cover_batch'])||empty($job['manifest']['pinterest_covers'])?'covers':'ready'));
                     if(($_POST['stage']??'')!==$stage)throw new DomainException('The tutorial has changed. Load its saved progress first.');
                     if($stage==='plan')q('UPDATE pinterest_tutorials SET plan_json=? WHERE id=?',[pc_json(pt_plan($job['settings'])),$id]);
                     elseif($stage==='art')pt_generate_art($job);
-                    elseif($stage==='covers')pt_generate_covers($job);
+                    elseif($stage==='covers'){
+                        if(!empty($job['manifest']['cover_batch'])||($job['settings']['cover_mode']??'local')==='ai')
+                            pta_generate_next($job,(int)($_POST['cover_index']??-1));
+                        else pt_generate_covers($job);
+                    }
                 }elseif($action==='regenerate'){
                     pt_assert_ready();if(($_POST['revision']??'')!==($job['artwork']['revision']??null))throw new DomainException('Reload the current tutorial before regenerating.');
                     pt_generate_art($job);
@@ -28,6 +32,9 @@ try {
                     if($job['post_id'])throw new DomainException('The article already exists. Its covers are preserved.');
                     // Reuse the existing illustrations; no AI call and no change to article data.
                     pt_generate_covers($job,(string)($_POST['primary']??'auto'),isset($_POST['cta'])?$_POST['cta']==='1':null);
+                }elseif($action==='recompose_ai'){
+                    pt_assert_ready();
+                    pta_start_batch($job,(string)($_POST['primary']??'auto'),($_POST['cta']??'')==='1',pta_cover_quality($_POST['cover_quality']??'medium'));
                 }elseif($action==='finish'){
                     pt_assert_ready();pt_finish($job,(string)($_POST['primary']??''),($_POST['reviewed']??'')==='1');
                 }elseif($action==='save'||$action==='publish'){
@@ -47,7 +54,7 @@ try {
     page_start('Pinterest 2 · Drawing tutorials');
 ?>
 <link rel="stylesheet" href="/admin/pinterest-collections.css?v=6">
-<link rel="stylesheet" href="/admin/pinterest2.css?v=6">
+<link rel="stylesheet" href="/admin/pinterest2.css?v=7">
 <nav class="sa-nav">
   <a href="/admin/">Overview</a><a href="/admin/?tab=posts">Blog posts</a><a href="/admin/?tab=users">Users</a><a href="/admin/?tab=newsletter">Newsletter</a><a href="/admin/drawing-library.php">Drawing library</a><a href="/admin/covers.php">Covers</a><a href="/admin/pinterest.php">Pinterest</a><a class="active" aria-current="page" href="/admin/pinterest2.php">Pinterest 2</a>
 </nav>
@@ -68,7 +75,13 @@ try {
     <label class="sa-field">Extra instructions (optional)<textarea name="notes" rows="3" maxlength="600" placeholder="e.g. Same pose throughout, detailed graphite shading, no text or step numbers inside the illustrations."></textarea></label>
     <fieldset class="pc-cover-options">
       <legend>Cover design</legend>
-      <p class="pc-muted">Choose from eight paper-style layouts. Three covers are composed per tutorial from the same illustrations, without another image API request.</p>
+      <p class="pc-muted">Choose how to create your three vertical Pinterest covers.</p>
+      <div class="pt-cover-engine" role="radiogroup" aria-label="Cover generation method">
+        <label class="pt-auto-choice"><input type="radio" name="cover_mode" value="local" checked><span><strong>Local templates · no extra AI</strong><small>Three automatic covers from the existing drawings.</small></span></label>
+        <label class="pt-auto-choice"><input type="radio" name="cover_mode" value="ai"><span><strong>AI-designed covers</strong><small>Three individually designed, vintage paper-style pins using the original illustration sheet as a reference. Three extra image requests.</small></span></label>
+      </div>
+      <label class="sa-field">AI cover quality<select name="cover_quality" disabled><option value="low">Low · lowest cost</option><option value="medium" selected>Medium · recommended</option><option value="high">High · more detail, higher cost</option></select><small>Fixed portrait 2:3 size; final JPEG 1000 × 1500 px.</small></label>
+      <p class="pc-muted">Pick the layout for the first cover. The other two use different designs.</p>
       <div role="radiogroup" aria-label="Preferred main cover">
         <label class="pt-auto-choice"><input type="radio" name="primary" value="auto" checked><span><strong>Automatic · match the subject</strong><small>Or select a design below as the first cover.</small></span></label>
         <div class="pt-layout-examples">
@@ -80,7 +93,7 @@ try {
       <label class="pc-extra-check"><input type="checkbox" name="border" value="1"><span><strong>Red border</strong></span></label>
       <div class="pt-cta-preview"><span>View full tutorial →</span></div>
     </fieldset>
-    <div class="pc-request-summary">1 text request + 1 high-resolution illustration sheet. Three covers composed locally. Regenerating artwork costs another image request.</div>
+    <div id="pt-request-summary" class="pc-request-summary" aria-live="polite">1 text request + 1 illustration sheet request. Three covers composed locally.</div>
     <div class="pc-actions"><button id="pt-start" class="sa-button" type="submit" <?=$errors?'disabled':''?>>Generate tutorial</button></div>
   </form>
   <hr>
@@ -106,10 +119,15 @@ try {
       <div class="pt-recompose">
         <label class="sa-field">Try another cover style<select id="pt-recompose-style"><option value="auto">Automatic · match the subject</option><?php foreach(pt_designs() as $id=>$label): ?><option value="<?=e($id)?>"><?=e($label)?></option><?php endforeach; ?></select></label>
         <label class="pc-extra-check pt-recompose-cta"><input type="checkbox" id="pt-recompose-cta" checked><span><strong>Red tutorial button</strong></span></label>
-        <button class="sa-button secondary" type="button" id="pt-recompose">Recompose covers · no AI</button>
+        <label class="sa-field">AI cover quality<select id="pt-recompose-quality"><option value="low">Low · lowest cost</option><option value="medium" selected>Medium · recommended</option><option value="high">High · more detail</option></select></label>
+        <div class="pt-cover-engine-actions">
+          <button class="sa-button" type="button" id="pt-recompose-ai">Generate 3 covers with AI</button>
+          <button class="sa-button secondary" type="button" id="pt-recompose">Recompose covers · no AI</button>
+        </div>
+        <small id="pt-ai-cover-hint" class="pc-muted">AI covers use the saved drawings, without regenerating the illustration sheet. Three additional image requests.</small>
       </div>
-      <label class="pc-confirm"><input type="checkbox" id="pt-art-reviewed"> I reviewed the artwork, sequence and cover previews.</label>
-      <button type="button" class="sa-button" id="pt-finish">Create article draft</button>
+      <div id="pt-finish-area"><label class="pc-confirm"><input type="checkbox" id="pt-art-reviewed"> I reviewed the artwork, sequence and cover previews.</label>
+      <button type="button" class="sa-button" id="pt-finish">Create article draft</button></div>
     </div>
   </section>
   <section class="sa-card" id="pt-review" hidden>
@@ -130,6 +148,7 @@ try {
   </section>
 </div>
 </div>
-<script src="/admin/pinterest2.js?v=4" defer></script>
+<script src="/admin/pinterest2.js?v=5" defer></script>
 <?php page_end();
 }catch(Throwable $ex){log_failure($ex);http_response_code(500);page_start('Drawing tutorial studio');echo '<h1>Unable to open drawing tutorials</h1><p>Check the application log and server setup.</p>';page_end();}
+

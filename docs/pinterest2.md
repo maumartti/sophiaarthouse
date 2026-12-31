@@ -12,6 +12,7 @@ git pull --ff-only
 php8.3 -l app/pinterest-tutorials.php
 php8.3 -l dist/admin/pinterest2.php
 php8.3 bin/test-pinterest-tutorials.php
+php8.3 bin/test-pinterest2-ai-covers.php
 php8.3 bin/install-pinterest-tutorials.php
 ```
 
@@ -19,9 +20,12 @@ If the database account does not have CREATE permission, import `database/pinter
 
 ## Workflow
 - Enter the topic in any language. Output text is generated in English. Pick an illustration style, category, 4/6/8/10 illustrations, quality and optional cover CTA/border.
-- One text planning request and one image request generate the full sheet. Each cell is saved separately, and a local SVG renderer composes three varied 1000×1500 paper-style Pinterest covers from the actual drawings. No extra image API calls are required for the three covers.
+- One text planning request and one image request generate the full sheet. Each cell is saved separately. Local covers use a local SVG renderer with no extra image API calls. Choose AI-designed covers for three independent image-edit requests using the saved tutorial sheet as reference. Each request outputs a 1024×1536 portrait and the site saves a 1000×1500 compressed JPEG, with independent low/medium/high quality. Medium is the recommended balance, and low minimizes output cost. The optional red CTA and border are applied locally. No additional API key or database migration is needed.
 - Review the sheet and every drawing. Automatic blank-panel detection is only a basic sanity check; it does not establish anatomy quality or accurate progression. Regeneration is explicitly billable.
 - Choose the main cover, create the draft, review/edit the tutorial and pin copy, and publish. The two alternate cover thumbnails are combined side by side so the existing public blog image CSS cannot enlarge them individually.
 - All three full-size pins enter Covers after publishing, with existing UTM and used/pending scheduling. No pins are published automatically.
 
 Unfinished jobs can be reloaded from the history list. Existing artwork remains intact if a regeneration fails. This initial version intentionally generates one drawing sequence per article; complex reference sheets may need a manually reviewed retry.
+
+
+For an unfinished tutorial, select a preferred layout and cover quality, then click **Generate 3 covers with AI** in the review area. Previous covers remain until all three replacements finish. AI generation persists each completed image in the job manifest; if the operation stops, load the tutorial from history and select Continue generation to finish the remaining covers. Switching to local covers discards the pending AI cover batch. API requests that fail or time out may still be billed. Always verify AI spelling, drawing fidelity, and layout before publishing.

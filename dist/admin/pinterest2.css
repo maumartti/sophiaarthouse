@@ -73,3 +73,11 @@
 .pt-wire.vintage-animal b:nth-of-type(1)::before{content:"";position:absolute;left:35%;top:-4%;width:32%;height:7%;background:#929b81b0;transform:rotate(-5deg)}
 .pt-wire.vintage-animal b:nth-of-type(2){right:1.7%;top:33%;width:47.3%;height:48%;background:#716b6380}
 .pt-wire.vintage-animal em{left:9.3%;width:81.4%;bottom:6.2%}
+
+
+.pt-cover-engine{display:grid;gap:8px;margin:10px 0 14px}
+.pt-cover-engine .pt-auto-choice{background:#fff}
+.pt-cover-engine .pt-auto-choice:has(input:checked){background:#eaf0e5}
+.pt-cover-engine-actions{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+.pt-cover-engine-actions button{flex:1;min-width:160px}
+#pt-ai-cover-hint{width:100%;display:block}

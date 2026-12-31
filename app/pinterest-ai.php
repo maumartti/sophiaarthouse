@@ -166,13 +166,23 @@ function pinterest_ai_decode(array $response,int $width=1024,int $height=1536): 
     return $bytes;
 }
 
-function pinterest_ai_request(array $settings,array $payload): string {
+function pinterest_ai_request(array $settings,array $payload,?string $reference=null): string {
     if (!function_exists('curl_init')) throw new DomainException('Install the PHP cURL extension before generating images.');
-    $ch=curl_init('https://api.openai.com/v1/images/generations');
+    $ch=curl_init('https://api.openai.com/v1/images/'.($reference===null?'generations':'edits'));
+    $headers=['Authorization: Bearer '.$settings['key']];
+    if($reference===null){
+        $fields=json_encode($payload,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+        $headers[]='Content-Type: application/json';
+    }else{
+        // PHP cURL sets the multipart boundary. The input is a local, validated tutorial JPEG.
+        if(!is_file($reference)||!is_readable($reference))throw new DomainException('The reference drawing is unavailable.');
+        $fields=array_map(static fn($value)=>(string)$value,$payload);
+        $fields['image[]']=new CURLFile($reference,'image/jpeg','tutorial-reference.jpg');
+    }
     curl_setopt_array($ch,[
         CURLOPT_RETURNTRANSFER=>true, CURLOPT_POST=>true,
-        CURLOPT_POSTFIELDS=>json_encode($payload,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),
-        CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$settings['key'],'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS=>$fields,
+        CURLOPT_HTTPHEADER=>$headers,
         CURLOPT_CONNECTTIMEOUT=>10, CURLOPT_TIMEOUT=>125, CURLOPT_FOLLOWLOCATION=>false,
         CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
     ]);
@@ -349,4 +359,5 @@ function pinterest_ai_gallery(?array $settings): array {
     }
     return $rows;
 }
+
 
