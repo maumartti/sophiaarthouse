@@ -1,4 +1,13 @@
 "use strict";
+// All storefront and Journal templates load this bundle, including existing posts.
+(function(){
+  if(document.querySelector('script[data-sophia-visit-tracker]'))return;
+  const script=document.createElement('script');
+  script.src='/assets/page-visits.js?v=1';
+  script.async=true;
+  script.setAttribute('data-sophia-visit-tracker','');
+  document.head.append(script);
+})();
 const catalog=window.SOPHIA_CATALOG || {products:[],categories:[]};
 const products=catalog.products;
 const lang=document.documentElement.lang||"en";

@@ -429,3 +429,13 @@ CREATE TABLE IF NOT EXISTS coloring_activity (
   PRIMARY KEY (post_id, image_path),
   KEY ix_coloring_activity_last_click (last_clicked_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Public page-view log (no raw IP addresses or query strings).
+CREATE TABLE IF NOT EXISTS page_visits (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  country_code CHAR(2) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  page_path VARCHAR(512) NOT NULL,
+  visited_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_page_visits_recent (visited_at,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

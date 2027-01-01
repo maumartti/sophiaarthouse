@@ -3,6 +3,7 @@ declare(strict_types=1);
 require dirname(__DIR__,2).'/app/blog.php';
 require_once dirname(__DIR__,2).'/app/drawing-library.php';
 require_once dirname(__DIR__,2).'/app/coloring-activity.php';
+require_once dirname(__DIR__,2).'/app/page-visits.php';
 try {
     $u=require_admin();
     $tab=is_string($_GET['tab']??null)?$_GET['tab']:'dashboard';
@@ -106,6 +107,32 @@ try {
             if($pg>1)echo '<a class="sa-link" href="/admin/?activity_page='.($pg-1).'#coloring-activity">Previous</a>';
             if($more)echo '<a class="sa-link" href="/admin/?activity_page='.($pg+1).'#coloring-activity">Next</a>';
             echo '</div>';
+        }
+        echo '</section>';
+    }
+    if($tab==='dashboard'){
+        echo '<section class="sa-card" id="recent-visits"><div class="sa-actions" style="justify-content:space-between"><h2>Latest visits</h2><a class="sa-button secondary" href="/admin/#recent-visits">Refresh</a></div>';
+        if(!page_visits_ready()){
+            echo '<p>Import <code>database/page-visits.sql</code> to start logging public page visits.</p>';
+        }else{
+            $pg=max(1,min(10000,(int)($_GET['visits_page']??1)));$offset=($pg-1)*50;
+            $visits=q("SELECT country_code,page_path,visited_at FROM page_visits ORDER BY visited_at DESC,id DESC LIMIT 51 OFFSET {$offset}")->fetchAll();
+            $more=count($visits)>50;if($more)array_pop($visits);
+            if(!$visits)echo '<p>No public visits recorded yet.</p>';
+            else {
+                echo '<div class="sa-table-wrap"><table class="sa-table"><thead><tr><th>Country</th><th>Visited URL</th><th>Date / time (UTC)</th></tr></thead><tbody>';
+                foreach($visits as $visit){
+                    $country=page_visit_country_code($visit['country_code'])??'—';
+                    $path=page_visit_path($visit['page_path']);
+                    $url=$path!==null?'<a class="sa-link" href="'.e($path).'" target="_blank" rel="noopener" style="overflow-wrap:anywhere">'.e($path).'</a>':e($visit['page_path']);
+                    echo '<tr><td><strong>'.e($country).'</strong></td><td>'.$url.'</td><td style="white-space:nowrap">'.e($visit['visited_at']).'</td></tr>';
+                }
+                echo '</tbody></table></div>';
+            }
+            echo '<div class="sa-pagination">';
+            if($pg>1)echo '<a class="sa-link" href="/admin/?visits_page='.($pg-1).'#recent-visits">Previous</a>';
+            if($more)echo '<a class="sa-link" href="/admin/?visits_page='.($pg+1).'#recent-visits">Next</a>';
+            echo '</div><p class="sa-help">Public page views, not unique visitors. Logged-in administrators are excluded. A dash means the country was not available. <a href="https://db-ip.com/" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>.</p>';
         }
         echo '</section>';
     }
