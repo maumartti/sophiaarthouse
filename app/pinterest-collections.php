@@ -24,6 +24,7 @@ function pc_categories(): array {
         'Food & Drink'=>'Food & drink',
         'Decorative designs'=>'Mandalas, patterns & decorative designs',
         'Objects & Everyday Life'=>'Objects & everyday life',
+        'Cozy Bold Coloring Pages'=>'Cozy Bold Coloring Pages',
         'People & Activities'=>'People, professions, sports & hobbies',
         'Places & Buildings'=>'Places & buildings',
         'Education'=>'Education & learning',
