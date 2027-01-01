@@ -85,7 +85,7 @@ try {
             foreach(['Download clicks'=>$totals['downloads'],'Color Here clicks'=>$totals['colors'],'Drawings clicked'=>$totals['drawings']] as $label=>$value){
                 echo '<div class="sa-stat">'.e($label).'<strong>'.e($value).'</strong></div>';
             }
-            echo '</div><p class="sa-help">All-time button clicks, not unique visitors or completed downloads. Logged-in administrators are excluded. Email-pack download buttons count clicks to the signup form.</p>';
+            echo '</div><p class="sa-help">All-time button clicks, not unique visitors or completed downloads. Logged-in administrators and traffic identified as Quintana Roo, MX, are excluded. Email-pack download buttons count clicks to the signup form.</p>';
             $pg=max(1,min(10000,(int)($_GET['activity_page']??1)));$offset=($pg-1)*30;
             $rows=q("SELECT a.*,p.title AS post_title,p.slug,p.locale FROM coloring_activity a
                 LEFT JOIN blog_posts p ON p.id=a.post_id
@@ -115,6 +115,7 @@ try {
         if(!page_visits_ready()){
             echo '<p>Import <code>database/page-visits.sql</code> to start logging public page visits.</p>';
         }else{
+            if(!is_readable(ANALYTICS_CITY_MMDB)||!function_exists('proc_open')||!is_executable('/usr/bin/mmdblookup'))echo '<p class="sa-help">Regional exclusion requires local City Lite geolocation. Run <code>sudo bash bin/install-visit-geolocation.sh</code> on the server and ensure PHP can use the lookup tool.</p>';
             $pg=max(1,min(10000,(int)($_GET['visits_page']??1)));$offset=($pg-1)*50;
             $visits=q("SELECT country_code,page_path,visited_at FROM page_visits ORDER BY visited_at DESC,id DESC LIMIT 51 OFFSET {$offset}")->fetchAll();
             $more=count($visits)>50;if($more)array_pop($visits);
@@ -132,7 +133,7 @@ try {
             echo '<div class="sa-pagination">';
             if($pg>1)echo '<a class="sa-link" href="/admin/?visits_page='.($pg-1).'#recent-visits">Previous</a>';
             if($more)echo '<a class="sa-link" href="/admin/?visits_page='.($pg+1).'#recent-visits">Next</a>';
-            echo '</div><p class="sa-help">Public page views, not unique visitors. Logged-in administrators are excluded. A dash means the country was not available. <a href="https://db-ip.com/" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>.</p>';
+            echo '</div><p class="sa-help">Public page views, not unique visitors. Logged-in administrators and traffic identified as Quintana Roo, MX, are excluded. A dash means the country was not available. <a href="https://db-ip.com/" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>.</p>';
         }
         echo '</section>';
     }

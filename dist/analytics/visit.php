@@ -20,9 +20,12 @@ try {
     }
     if(!page_visits_ready()){http_response_code(204);exit;}
     throttle('public-page-visit',120,60);
-    // A missing database or disabled geolocation never prevents recording a visit.
-    try {$country=page_visit_country($_SERVER);}
-    catch(Throwable $geoError){$country=null;log_failure($geoError);}
+    // Ignore identified Quintana Roo traffic without blocking public browsing.
+    // Unknown regions are counted rather than accidentally excluding all Mexico.
+    try {$location=analytics_geo_location($_SERVER);}
+    catch(Throwable $geoError){$location=['country'=>null];log_failure($geoError);}
+    if(analytics_is_excluded_region($location)){http_response_code(204);exit;}
+    $country=$location['country'];
     q('INSERT INTO page_visits(country_code,page_path,visited_at) VALUES (?,?,UTC_TIMESTAMP())',[$country,$path]);
     http_response_code(204);
 }catch(DomainException $ex){http_response_code(429);}

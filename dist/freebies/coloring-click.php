@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once dirname(__DIR__,2).'/app/coloring-activity.php';
+require_once dirname(__DIR__,2).'/app/analytics-geolocation.php';
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){http_response_code(405);header('Allow: POST');exit;}
@@ -19,6 +20,9 @@ try {
     }
     if(!coloring_activity_ready()){http_response_code(204);exit;}
     throttle('coloring-activity',120,60);
+    try {$location=analytics_geo_location($_SERVER);}
+    catch(Throwable $geoError){$location=['country'=>null];log_failure($geoError);}
+    if(analytics_is_excluded_region($location)){http_response_code(204);exit;}
     $drawing=coloring_resolve($_POST['post']??null,$_POST['image']??null);
     if(!$drawing){http_response_code(404);exit;}
     coloring_activity_record($drawing,$action);
