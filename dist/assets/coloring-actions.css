@@ -1,0 +1,11 @@
+.sa-article-figure .sa-coloring-actions {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px;
+}
+.sa-article-figure .sa-color-here {
+    background:#fff; color:#52634a; border-color:#52634a; gap:8px;
+}
+.sa-article-figure .sa-color-here:hover {background:#edf2e9;color:#42513a}
+.sa-color-here svg {width:20px;height:20px;flex:none}
+@media(max-width:420px) {
+    .sa-article-figure .sa-coloring-actions .sa-button {width:100%}
+}

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__,2).'/app/blog.php';
 require_once dirname(__DIR__,2).'/app/drawing-library.php';
+require_once dirname(__DIR__,2).'/app/coloring-activity.php';
 try {
     $u=require_admin();
     $tab=is_string($_GET['tab']??null)?$_GET['tab']:'dashboard';
@@ -72,6 +73,41 @@ try {
     if($tab==='dashboard'){
         $stats=['Published posts'=>"SELECT COUNT(*) FROM blog_posts WHERE status='published' AND published_at<=UTC_TIMESTAMP()", 'Draft posts'=>"SELECT COUNT(*) FROM blog_posts WHERE status='draft'",'Registered users'=>'SELECT COUNT(*) FROM users','Confirmed subscribers'=>"SELECT COUNT(*) FROM newsletter_subscribers WHERE status='subscribed'"];
         echo '<div class="sa-grid">';foreach($stats as $label=>$sql)echo '<div class="sa-stat">'.e($label).'<strong>'.e(q($sql)->fetchColumn()).'</strong></div>';echo '</div><div class="sa-card"><h2>Quick actions</h2><div class="sa-actions"><a class="sa-button" href="/admin/?tab=edit">Write a post</a><a class="sa-button secondary" href="/journal/" target="_blank" rel="noopener">View Journal</a><a class="sa-button secondary" href="/sitemap-blog.php" target="_blank" rel="noopener">Blog sitemap</a><a class="sa-button secondary" href="/admin/pinterest.php">Pinterest planner</a></div><p>Publish articles and manage the audience. Payments and digital delivery are not enabled yet.</p></div>';
+    }
+    if($tab==='dashboard'){
+        echo '<section class="sa-card" id="coloring-activity"><h2>Coloring page activity</h2>';
+        if(!coloring_activity_ready()){
+            echo '<p>Import <code>database/coloring-activity.sql</code> to enable the counters. The coloring buttons still work.</p>';
+        }else{
+            $totals=q('SELECT COALESCE(SUM(download_clicks),0) AS downloads,COALESCE(SUM(color_clicks),0) AS colors,COUNT(DISTINCT image_path) AS drawings FROM coloring_activity')->fetch();
+            echo '<div class="sa-grid">';
+            foreach(['Download clicks'=>$totals['downloads'],'Color Here clicks'=>$totals['colors'],'Drawings clicked'=>$totals['drawings']] as $label=>$value){
+                echo '<div class="sa-stat">'.e($label).'<strong>'.e($value).'</strong></div>';
+            }
+            echo '</div><p class="sa-help">All-time button clicks, not unique visitors or completed downloads. Logged-in administrators are excluded. Email-pack download buttons count clicks to the signup form.</p>';
+            $pg=max(1,min(10000,(int)($_GET['activity_page']??1)));$offset=($pg-1)*30;
+            $rows=q("SELECT a.*,p.title AS post_title,p.slug,p.locale FROM coloring_activity a
+                LEFT JOIN blog_posts p ON p.id=a.post_id
+                ORDER BY (a.download_clicks+a.color_clicks) DESC,a.last_clicked_at DESC,a.post_id,a.image_path
+                LIMIT 31 OFFSET {$offset}")->fetchAll();
+            $more=count($rows)>30;if($more)array_pop($rows);
+            if(!$rows)echo '<p>No coloring page clicks recorded yet.</p>';
+            else {
+                echo '<div class="sa-table-wrap"><table class="sa-table"><thead><tr><th>Drawing</th><th>Article / gallery</th><th>Downloads</th><th>Color Here</th><th>Last click (UTC)</th></tr></thead><tbody>';
+                foreach($rows as $row){
+                    $path=$row['image_path'];
+                    $preview=coloring_image_path_valid($path)?'<a href="'.e($path).'" target="_blank" rel="noopener"><img src="'.e($path).'" alt="" width="64" height="64" loading="lazy" style="object-fit:contain;vertical-align:middle;background:#fff;margin-right:10px"></a>':'';
+                    $source=(int)$row['post_id']===0?'<a class="sa-link" href="/freebies/cozy-bold-coloring-pages/">Cozy Bold Coloring Pages</a>':($row['post_title']!==null?'<a class="sa-link" href="'.e(post_url($row)).'" target="_blank" rel="noopener">'.e($row['post_title']).'</a>':'Deleted article #'.e($row['post_id']));
+                    echo '<tr><td>'.$preview.e($row['image_title']).'</td><td>'.$source.'</td><td>'.e($row['download_clicks']).'</td><td>'.e($row['color_clicks']).'</td><td>'.e($row['last_clicked_at']).'</td></tr>';
+                }
+                echo '</tbody></table></div>';
+            }
+            echo '<div class="sa-pagination">';
+            if($pg>1)echo '<a class="sa-link" href="/admin/?activity_page='.($pg-1).'#coloring-activity">Previous</a>';
+            if($more)echo '<a class="sa-link" href="/admin/?activity_page='.($pg+1).'#coloring-activity">Next</a>';
+            echo '</div>';
+        }
+        echo '</section>';
     }
     if($tab==='posts'){
         $pg=max(1,min(10000,(int)($_GET['page']??1)));$offset=($pg-1)*30;

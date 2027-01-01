@@ -89,16 +89,33 @@ function blog_tutorial_hero(string $coverPath,string $coverAlt,array $reference)
         .'<figcaption><a href="'.e($reference['path']).'" target="_blank" rel="noopener">View full-size drawing reference</a></figcaption>'
         .'</figure></div>';
 }
-function render_blog_image(array $img, ?string $downloadAnchor=null): string {
+// Explicit {download} lines are coloring pages. Legacy email packs retain their
+// download form; only coloring designs inside those packs get a painting link.
+function blog_image_is_coloring(array $img, ?string $downloadAnchor=null): bool {
+    return !empty($img['download']) || $downloadAnchor==='free-valentine-pack'
+        || ($downloadAnchor!==null && preg_match('/\b(?:coloring|colouring)\b/iu',$img['alt'])===1);
+}
+function blog_coloring_click_attributes(string $action,int $postId,string $path): string {
+    return ' data-coloring-action="'.e($action).'" data-coloring-post="'.e($postId).'" data-coloring-image="'.e($path).'"';
+}
+function blog_coloring_url(int $postId,string $path): string {
+    return '/freebies/color.php?'.http_build_query(['post'=>$postId,'image'=>$path],'','&',PHP_QUERY_RFC3986);
+}
+function render_blog_image(array $img, ?string $downloadAnchor=null, ?int $postId=null): string {
     $path=$img['path']; $alt=$img['alt'];
     $size=@getimagesize(dirname(__DIR__).'/dist'.$path);
     $dimensions=$size?' width="'.(int)$size[0].'" height="'.(int)$size[1].'"':'';
     $html='<figure class="sa-article-figure"><img src="'.e($path).'" alt="'.e($alt).'"'.$dimensions.' loading="lazy" decoding="async">';
-    if ($downloadAnchor!==null) $html.='<figcaption><a class="sa-button sa-pack-download" href="#'.e($downloadAnchor).'" aria-label="'.e('Download the free set: '.$alt).'">Download</a></figcaption>';
-    elseif ($img['download']) $html.='<figcaption><a class="sa-button" href="'.e($path).'" download aria-label="'.e('Download free coloring page: '.$alt).'">Download free coloring page</a></figcaption>';
+    $coloring=$postId!==null && $postId>0 && blog_image_is_coloring($img,$downloadAnchor);
+    $tracking=$coloring?blog_coloring_click_attributes('download',$postId,$path):'';
+    $buttons='';
+    if ($downloadAnchor!==null) $buttons='<a class="sa-button sa-pack-download" href="#'.e($downloadAnchor).'" aria-label="'.e('Download the free set: '.$alt).'"'.$tracking.'>Download</a>';
+    elseif ($img['download']) $buttons='<a class="sa-button" href="'.e($path).'" download aria-label="'.e('Download free coloring page: '.$alt).'"'.$tracking.'>Download free coloring page</a>';
+    if($coloring) $buttons.='<a class="sa-button sa-color-here" href="'.e(blog_coloring_url($postId,$path)).'" aria-label="'.e('Color here: '.$alt).'"'.blog_coloring_click_attributes('color',$postId,$path).'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-1 12-12-3-3L5 16l-1 4ZM14 7l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Color Here</a>';
+    if($buttons!=='')$html.='<figcaption class="sa-coloring-actions">'.$buttons.'</figcaption>';
     return $html.'</figure>';
 }
-function render_blog_content(string $body, ?string $downloadAnchor=null): string {
+function render_blog_content(string $body, ?string $downloadAnchor=null, ?int $postId=null): string {
     // Minimal safe editor syntax: headings, paragraphs, bullets and bold. HTML is never executed.
     $lines=preg_split('/\r\n|\r|\n/',$body);
     $out='';$para=[];$list=false;
@@ -111,7 +128,7 @@ function render_blog_content(string $body, ?string $downloadAnchor=null): string
     };
     $flush=static function()use(&$para,&$out,$format):void{if($para){$out.='<p class="sa-article-line">'.$format(implode("\n",$para)).'</p>';$para=[];}};
     foreach($lines as $line){
-        if($img=blog_inline_image($line)){$flush();if($list){$out.='</ul>';$list=false;}$out.=render_blog_image($img,$downloadAnchor);}
+        if($img=blog_inline_image($line)){$flush();if($list){$out.='</ul>';$list=false;}$out.=render_blog_image($img,$downloadAnchor,$postId);}
         elseif(preg_match('/^(#{2,3})\s+(.+)$/',$line,$m)){$flush();if($list){$out.='</ul>';$list=false;}$tag=strlen($m[1])===2?'h2':'h3';$out.='<'.$tag.'>'.$format($m[2]).'</'.$tag.'>';}
         elseif(preg_match('/^[-*]\s+(.+)$/',$line,$m)){$flush();if(!$list){$out.='<ul>';$list=true;}$out.='<li>'.$format($m[1]).'</li>';}
         elseif(trim($line)===''){$flush();if($list){$out.='</ul>';$list=false;}}

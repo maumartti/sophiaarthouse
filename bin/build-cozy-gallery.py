@@ -35,8 +35,8 @@ for item in items:
         size = f' width="{item["width"]}" height="{item["height"]}"'
     cards.append(f'<article class="cozy-drawing">\n'
                  f'  <a class="cozy-image-link" href="{esc(path)}" target="_blank" rel="noopener" aria-label="View full-size {label}"><img src="{esc(path)}" alt="{alt}"{size} decoding="async"></a>\n'
-                 f'  <div class="cozy-drawing-info"><h2>{label}</h2><div class="cozy-drawing-actions"><a class="button" href="{esc(path)}" download>Download coloring page</a>'
-                 f'<a class="button cozy-color-button" href="/freebies/cozy-bold-coloring-pages/color/?drawing={identifier}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-1 12-12-3-3L5 16l-1 4ZM14 7l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Color Here</a></div></div>\n' 
+                 f'  <div class="cozy-drawing-info"><h2>{label}</h2><div class="cozy-drawing-actions"><a class="button" href="{esc(path)}" download data-coloring-action="download" data-coloring-post="0" data-coloring-image="{esc(path)}">Download coloring page</a>' 
+                 f'<a class="button cozy-color-button" href="/freebies/cozy-bold-coloring-pages/color/?drawing={identifier}" data-coloring-action="color" data-coloring-post="0" data-coloring-image="{esc(path)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-1 12-12-3-3L5 16l-1 4ZM14 7l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Color Here</a></div></div>\n' 
                  f'</article>')
     images.append({"@type": "ImageObject", "name": item["title"], "description": item["alt"],
                    "contentUrl": "https://sophiaarthouse.com" + path,
@@ -68,7 +68,7 @@ body = f'''<!doctype html>
 <meta property="og:image" content="{images[0]['contentUrl']}"><meta property="og:site_name" content="Sophia Art House">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{TITLE}">
 <meta name="twitter:description" content="{esc(DESC)}"><meta name="twitter:image" content="{images[0]['contentUrl']}">
-<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/freebies/cozy-bold-coloring-pages/gallery.css?v=2">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/freebies/cozy-bold-coloring-pages/gallery.css?v=2"><script src="/assets/coloring-clicks.js?v=1" defer></script>
 <script type="application/ld+json">{schema_json}</script>
 </head>{header}
 <div class="main-width page-intro cozy-intro">
