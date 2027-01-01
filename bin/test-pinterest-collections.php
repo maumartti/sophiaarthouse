@@ -34,7 +34,7 @@ foreach(blog_content_images($body) as $d)pc_test($d['download'],'Every drawing h
 echo "Collection tests passed (no API requests).\n";
 
 pc_test(count(pc_cover_templates())===9,'Nine cover templates');
-pc_test(count(pc_cover_palettes())===21,'Twenty curated palettes plus dedicated girly travel pink');
+pc_test(count(pc_cover_palettes())===28,'Twenty general palettes and eight pink-violet palettes');
 $history=[];
 for($post=0;$post<50;$post++){
     $selected=pc_cover_choose($history);
@@ -52,6 +52,17 @@ for($post=0;$post<50;$post++){
         pc_test(count(array_unique($indices))===count($indices),'No duplicate art inside one cover');
     }
     array_unshift($history,$selected);$history=array_slice($history,0,3);
+}
+pc_test(pc_cover_palette_group(['notes'=>'Pink & violet covers only; use automatic cover templates.'])==='pink-violet','Legacy notes opt into the requested palette');
+pc_test(pc_cover_palette_group(['notes'=>'Pink flowers to color'])==='auto','Do not detect unrelated requests as a palette restriction');
+$pinkHistory=[];
+for($post=0;$post<30;$post++){
+    $selected=pc_cover_choose($pinkHistory,'auto','pink-violet');
+    pc_test(count(array_unique(array_column($selected,'template_id')))===5,'Five different color templates');
+    pc_test(count(array_unique(array_column($selected,'palette_id')))===5,'Five different pink and violet palettes');
+    foreach($selected as $choice)pc_test(!pc_cover_monochrome($choice['template_id'])&&in_array($choice['palette_id'],pc_cover_pink_violet_palettes(),true),'Only pink and violet palettes');
+    foreach($pinkHistory as $prior)pc_test($selected[0]['template_id']!==$prior[0]['template_id'],'Pink presets retain primary rotation');
+    array_unshift($pinkHistory,$selected);$pinkHistory=array_slice($pinkHistory,0,3);
 }
 pc_test(pc_cover_subject('20 Free Ocean & Nature Coloring Pages','Ocean animals',20)==='Ocean & Nature','Extract cover subject');
 pc_test(pc_cover_subject('20 Free Aesthetic Ocean & Nature Coloring Pages','Ocean animals',20,true)==='Ocean & Nature','Avoid duplicate Aesthetic heading');

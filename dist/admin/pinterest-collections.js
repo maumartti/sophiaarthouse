@@ -19,6 +19,13 @@
     form.elements.custom_category.disabled=!custom||running;
   }
   form.elements.category.addEventListener('change',syncCategory);syncCategory();
+  function syncPalette(){
+    const pink=form.elements.cover_palette_group.value==='pink-violet';
+    const mono=form.querySelector('input[name=cover_primary][value=aesthetic-ink]');
+    if(pink&&mono.checked)form.querySelector('input[name=cover_primary][value=auto]').checked=true;
+    mono.disabled=running||pink;
+  }
+  form.elements.cover_palette_group.addEventListener('change',syncPalette);syncPalette();
   const extras=['cta','colored','sticker'];
   function syncExtras(){
     const enabled=Object.fromEntries(extras.map(key=>[key,form.elements['cover_'+key].checked]));
@@ -85,11 +92,11 @@
         const card=element('div',undefined,'pc-cover'),label=element('label','Pin title','sa-field'),input=element('input');
         input.name='pinTitle'+i;input.value=p.title;input.required=true;input.maxLength=100;label.append(input);
         const desc=element('label','Description','sa-field'),area=element('textarea');area.name='pinDescription'+i;area.value=p.description;area.required=true;area.maxLength=350;area.rows=4;desc.append(area);
-        card.append(image(p.image,p.alt,p.online_footer));
+        card.append(image(p.image,p.alt,p.cover_palette_group==='pink-violet'?'pink-violet-'+p.online_footer:p.online_footer));
         if(p.template_name)card.append(element('small',(i===0?'Main cover · ':'')+p.template_name+(p.palette_id==='monochrome'?'':' · '+(p.palette_id||'')),'pc-cover-design'));
         if(p.cover_extras){
           const x=p.cover_extras,labels=[];
-          if(x.cta)labels.push(x.cta_text+' + red border');
+          if(x.cta)labels.push(x.cta_text+(p.cover_palette_group==='pink-violet'?' + matching border':' + red border'));
           if(x.colored)labels.push('Partially colored example');
           else if(x.colored_requested)labels.push('Coloring preview skipped — no suitable closed areas');
           if(x.sticker)labels.push(x.sticker_text);
@@ -110,7 +117,7 @@
     resume.hidden=active||!job||!!job.post||!canGenerate;pause.hidden=!active;
     for(const field of form.querySelectorAll('input:not([type=hidden]),select,textarea'))field.disabled=active;
     $('pc-brand').disabled=active;
-    syncCategory();syncExtras();
+    syncCategory();syncPalette();syncExtras();
   }
   async function run(){
     if(running||!job||job.post)return;

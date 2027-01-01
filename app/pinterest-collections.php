@@ -50,7 +50,10 @@ function pc_settings(array $input): array {
     if(mb_strlen($s['topic'])<3||$s['category']===''||$s['count']<4||$s['count']>60||!in_array($s['grid'],[4,6,9],true)
         ||!in_array($s['quality'],['low','medium','high'],true)||!in_array($s['style'],['simple','balanced','detailed'],true)
         ||$s['type']!=='coloring')throw new DomainException('Check the topic, category, quantity, grid and quality.');
-    return $s+['cover_primary'=>pc_cover_primary($input['cover_primary']??'auto')]+pc_cover_extra_settings($input);
+    $primary=pc_cover_primary($input['cover_primary']??'auto');
+    $group=pc_cover_palette_group(['cover_palette_group'=>$input['cover_palette_group']??'auto','notes'=>$s['notes']]);
+    if($group==='pink-violet'&&pc_cover_monochrome($primary))throw new DomainException('Choose a color layout with the pink and violet palette.');
+    return $s+['cover_primary'=>$primary,'cover_palette_group'=>$group]+pc_cover_extra_settings($input);
 }
 function pc_text(mixed $v,int $limit): string {
     if(!is_string($v))return '';
@@ -207,8 +210,25 @@ function pc_brand_saved_collection(array $job,bool $forcePink=false): array {
     if(count($pins)!==5)throw new DomainException('The collection must have five covers.');
     if($drawingsChanged||empty($manifest['online_footer_pack']))pc_make_pack($job);
     $manifest['online_footer_pack']=PC_ONLINE_FOOTER_VERSION;
+    $group=pc_cover_palette_group($job['settings']);
+    if($group==='pink-violet'&&($manifest['cover_palette_group']??'auto')!==$group){
+        // Recompose only the five locally rendered covers, preserving all paths,
+        // artwork, pin titles and descriptions, and the previously saved article.
+        $primary=pc_cover_primary($job['settings']['cover_primary']??'auto');
+        if(pc_cover_monochrome($primary))$primary='auto';
+        $choices=pc_cover_choose(pc_cover_history((int)$job['post_id']),$primary,$group);
+        $art=pc_cover_art_choices($choices,count($job['drawings']));
+        $extras=pc_cover_extra_choices($job['settings'],$choices);
+        foreach($pins as $i=>&$pin){
+            $choice=$choices[$i]+['extras'=>$extras[$i],'palette_group'=>$group];
+            $replacement=pc_cover($job,$i,$choice,$art[$i]);
+            $pin=array_replace($pin,$replacement,['title'=>$pin['title'],'description'=>$pin['description']]);
+        }
+        unset($pin);
+        $manifest['cover_palette_group']=$group;
+    }
     foreach($pins as $i=>&$pin){
-        if($i===0&&($forcePink||(pc_girly_travel($job)&&in_array(pc_cover_primary($job['settings']['cover_primary']??'auto'),['auto','ocean-pop'],true)))&&(($pin['template_id']??'')!=='ocean-pop'||($pin['palette_id']??'')!=='bubblegum'||(int)($pin['online_footer']??0)<PC_ONLINE_FOOTER_VERSION)){
+        if($group==='auto'&&$i===0&&($forcePink||(pc_girly_travel($job)&&in_array(pc_cover_primary($job['settings']['cover_primary']??'auto'),['auto','ocean-pop'],true)))&&(($pin['template_id']??'')!=='ocean-pop'||($pin['palette_id']??'')!=='bubblegum'||(int)($pin['online_footer']??0)<PC_ONLINE_FOOTER_VERSION)){
             $replacement=pc_cover($job,0,['template_id'=>'ocean-pop','palette_id'=>'bubblegum','extras'=>[]],pc_girly_art($job));
             $pin=array_replace($pin,$replacement,['title'=>$pin['title'],'description'=>$pin['description']]);
         }elseif((int)($pin['online_footer']??0)<PC_ONLINE_FOOTER_VERSION){
@@ -257,21 +277,22 @@ function pc_finish_locked(array $job): void {
     if(count($job['drawings'])!==$job['settings']['count'])throw new DomainException('Generate all drawings first.');
     pc_brand_drawings($job);
     $primary=pc_cover_primary($job['settings']['cover_primary']??'auto');
-    $girly=pc_girly_travel($job)&&in_array($primary,['auto','ocean-pop'],true);
-    $choices=pc_cover_choose(pc_cover_history(),$girly?'ocean-pop':$primary);
+    $group=pc_cover_palette_group($job['settings']);
+    $girly=$group==='auto'&&pc_girly_travel($job)&&in_array($primary,['auto','ocean-pop'],true);
+    $choices=pc_cover_choose(pc_cover_history(),$girly?'ocean-pop':$primary,$group);
     if($girly)$choices[0]['palette_id']='bubblegum';
     $art=pc_cover_art_choices($choices,count($job['drawings']));
     if($girly)$art[0]=pc_girly_art($job);
     $extras=pc_cover_extra_choices($job['settings'],$choices);
     $pins=[];for($i=0;$i<5;$i++){
-        $choices[$i]['extras']=$girly&&$i===0?[]:$extras[$i];
+        $choices[$i]['extras']=$girly&&$i===0?[]:$extras[$i];$choices[$i]['palette_group']=$group;
         $pins[]=pc_cover($job,$i,$choices[$i],$art[$i]);
     }
     pc_make_pack($job);
     $plan=$job['plan'];$slug=blog_slug(mb_substr($plan['title'],0,150));$slug=rtrim(substr($slug,0,165),'-');
     if(str_starts_with($slug,'freebie-'))$slug=rtrim(substr('coloring-'.$slug,0,165),'-');
     if(q("SELECT 1 FROM blog_posts WHERE locale='en' AND slug=?",[$slug])->fetchColumn())$slug.='-'.substr($job['id'],0,8);
-    $manifest=['slug'=>$slug,'pack_id'=>$job['id'],'pack_count'=>count($job['drawings']),'pinterest_campaign'=>$slug,'pinterest_covers'=>$pins,'online_footer_pack'=>PC_ONLINE_FOOTER_VERSION];
+    $manifest=['slug'=>$slug,'pack_id'=>$job['id'],'pack_count'=>count($job['drawings']),'pinterest_campaign'=>$slug,'pinterest_covers'=>$pins,'online_footer_pack'=>PC_ONLINE_FOOTER_VERSION,'cover_palette_group'=>$group];
     $db=db();$db->beginTransaction();
     try{
         $category=freebies_category_id();$body=pc_article_content($job);

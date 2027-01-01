@@ -76,6 +76,7 @@ try {
     <label class="sa-field">API image quality<select name="quality"><option value="low">Low · faster</option><option value="medium" selected>Medium</option><option value="high">High · more detail</option></select></label>
     <label class="sa-field">Extra instructions (optional)<textarea name="notes" rows="3" maxlength="500" placeholder="Audience, difficulty, specific subjects or visual style"></textarea></label>
     <div class="pc-request-summary" id="pc-estimate"></div>
+    <label class="sa-field">Cover color palette<select name="cover_palette_group"><option value="auto">Automatic · all colors</option><option value="pink-violet">Pink &amp; violet · feminine</option></select></label>
     <fieldset class="pc-primary-picker">
       <legend>Primary cover design</legend>
       <label class="pc-primary-auto">
@@ -149,7 +150,7 @@ try {
     <h3>Pinterest covers</h3><p class="pc-muted">Five different templates, with your chosen primary design and optional enhancements. Pin titles and descriptions are editable.</p>
     <div id="pc-covers" class="pc-covers"></div>
     <div class="pc-actions"><button type="button" class="sa-button secondary" id="pc-brand">Apply online-coloring footer</button></div>
-    <p class="pc-muted">Adds the website and rainbow color-wheel footer to the saved collection and its covers without creating new AI images. Girly travel collections receive a pink primary cover with four original drawings. Save any article edits first.</p>
+    <p class="pc-muted">Adds the website and rainbow color-wheel footer to the saved collection and its covers without creating new AI images. Also applies a requested pink &amp; violet palette to all five color covers. Girly travel collections without the palette preset receive a pink primary cover. Save any article edits first.</p>
     <div id="pc-draft-actions">
       <label class="pc-confirm"><input type="checkbox" name="reviewed" value="1"> I reviewed the artwork, article, and rights to publish.</label>
       <div class="pc-actions"><button type="submit" class="sa-button secondary" id="pc-save">Save draft</button><button type="button" class="sa-button" id="pc-publish">Publish article</button></div>
@@ -158,7 +159,7 @@ try {
   <div class="pc-actions" id="pc-published" hidden><a class="sa-button" id="pc-public-link" target="_blank" rel="noopener noreferrer">View article</a><a class="sa-button secondary" href="/admin/covers.php">Manage Pinterest covers</a></div>
 </section>
 </div></div>
-<script src="/admin/pinterest-collections.js?v=6" defer></script>
+<script src="/admin/pinterest-collections.js?v=7" defer></script>
 <?php page_end();
 }catch(Throwable $ex){service_error($ex);}
 

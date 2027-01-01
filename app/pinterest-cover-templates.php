@@ -27,6 +27,13 @@ function pc_cover_palettes(): array {
         'lilac'=>['#E4C8EE','#BD9BE0','#FFF1CC','#432C65','#703579','#F7C8D6','#432C65','#FFFFFF'],
         'sage'=>['#D6E7CB','#9EC298','#FFF9E7','#264838','#315B43','#FAD9A3','#203C30','#FFFFFF'],
         'bubblegum'=>['#FBC8DF','#EB6BAB','#FFF6F4','#74143D','#A81253','#FFC4DE','#591338','#FFFFFF'],
+        'petal-pink'=>['#FDE1EF','#F1A1C7','#FFF7FB','#722451','#A8296B','#FFD0E7','#581943','#FFFFFF'],
+        'candy-pink'=>['#FFCEE5','#F476B9','#FFF4F9','#7F174F','#B72276','#FFBDE1','#68133F','#FFFFFF'],
+        'orchid-pink'=>['#F9CAE9','#E68CCC','#FFF6FD','#6C265D','#A3338E','#F7C0E5','#521C47','#FFFFFF'],
+        'lilac-dream'=>['#E8D6FA','#C3A1EC','#FCF7FF','#4F2C75','#7845B1','#F1CBFA','#382052','#FFFFFF'],
+        'lavender-blush'=>['#E1D1FA','#B59AE7','#FFF7FD','#503074','#7347A6','#F7CDEA','#39205D','#FFFFFF'],
+        'violet-pop'=>['#DAC0FA','#A781D9','#FCF4FF','#4C236F','#7743AC','#EBC4FA','#351953','#FFFFFF'],
+        'berry-violet'=>['#EDCEF6','#D295E4','#FFF5FE','#59205F','#9235A1','#F7C9EE','#42164C','#FFFFFF'],
         'raspberry'=>['#F2B7CE','#DE819F','#FFF0E6','#51233F','#92244F','#FFD5DC','#491D38','#FFFFFF'],
         'lemon'=>['#F9E7A2','#E7C76B','#FFF9DF','#373C27','#576329','#F5E78B','#313D22','#FFFFFF'],
         'glacier'=>['#D5EAF5','#9EC4E1','#F6FAFD','#233D61','#315E8A','#D8E8FC','#203653','#FFFFFF'],
@@ -53,6 +60,16 @@ function pc_cover_primary(mixed $value): string {
         throw new DomainException('Invalid primary cover design.');
     return $value;
 }
+function pc_cover_pink_violet_palettes(): array {
+    return ['bubblegum','petal-pink','candy-pink','orchid-pink','lilac-dream','lavender-blush','violet-pop','berry-violet'];
+}
+// Old jobs can opt in using the explicit phrase already saved in Extra instructions.
+function pc_cover_palette_group(array $settings): string {
+    $group=$settings['cover_palette_group']??'auto';
+    if(!in_array($group,['auto','pink-violet'],true))throw new DomainException('Invalid cover color palette.');
+    if($group==='pink-violet'||preg_match('/\bpink\s*(?:&|and)\s*violet\s+covers\s+only\b/i',(string)($settings['notes']??'')))return 'pink-violet';
+    return 'auto';
+}
 function pc_cover_monochrome(string $style): bool {return $style==='aesthetic-ink';}
 function pc_cover_palette_for(string $style,string $paletteId): array {
     if(pc_cover_monochrome($style)){
@@ -66,9 +83,14 @@ function pc_cover_palette_for(string $style,string $paletteId): array {
 }
 
 /** $history contains arrays of ordered pin metadata, newest post first. */
-function pc_cover_choose(array $history,string $primary='auto'): array {
+function pc_cover_choose(array $history,string $primary='auto',string $group='auto'): array {
     $primary=pc_cover_primary($primary);
-    $templates=array_keys(pc_cover_templates());$palettes=array_values(array_diff(array_keys(pc_cover_palettes()),['bubblegum']));
+    $pink=$group==='pink-violet';
+    if(!in_array($group,['auto','pink-violet'],true))throw new DomainException('Invalid cover color palette.');
+    if($pink&&pc_cover_monochrome($primary))throw new DomainException('Choose a color layout with the pink and violet palette.');
+    $templates=array_keys(pc_cover_templates());
+    if($pink)$templates=array_values(array_filter($templates,static fn($id)=>!pc_cover_monochrome($id)));
+    $palettes=$pink?pc_cover_pink_violet_palettes():array_values(array_diff(array_keys(pc_cover_palettes()),pc_cover_pink_violet_palettes()));
     $history=array_slice($history,0,3);
     $excludedFirst=[];$seenPairs=[];$previous=[];$penalty=array_fill_keys($templates,0);
     foreach($history as $age=>$pins){
@@ -117,11 +139,11 @@ function pc_cover_choose(array $history,string $primary='auto'): array {
     return $chosen;
 }
 
-function pc_cover_history(): array {
+function pc_cover_history(int $excludePostId=0): array {
     // Existing legacy posts have no style metadata; their old rectangular
     // templates do not collide with the nine new styles.
     $rows=q("SELECT p.id,c.manifest_json FROM blog_posts p JOIN pinterest_collections c ON c.post_id=p.id
-        WHERE p.status IN ('draft','published') ORDER BY p.id DESC LIMIT 3")->fetchAll();
+        WHERE p.status IN ('draft','published') AND p.id<>? ORDER BY p.id DESC LIMIT 3",[$excludePostId])->fetchAll();
     $history=[];
     foreach($rows as $r){
         $m=is_string($r['manifest_json']??null)?json_decode($r['manifest_json'],true):null;
@@ -262,6 +284,7 @@ function pc_cover_svg(array $choice,array $job,int $variant,array $art,?bool &$c
         }
     }
     $svg=pc_cover_extra_svg($svg,$style,$extras,$palette,$count);
+    if(in_array($paletteId,pc_cover_pink_violet_palettes(),true))$svg=str_replace('#E60023',$palette['ACCENT'],$svg);
     $svg=strtr($svg,$vars);
     if(preg_match('/\{\{[A-Z0-9_]+\}\}/',$svg))throw new DomainException('Cover template is incomplete.');
     return $svg;
@@ -307,6 +330,7 @@ function pc_cover(array $job,int $variant,array $choice,array $art): array {
     $pin['alt']=$pin['headline'].' — preview of the printable drawings';
     if($variant===0&&$choice['palette_id']==='bubblegum'&&pc_girly_travel($job))$pin['alt']=count($job['drawings']).' Free Girly Travel Coloring Pages — four printable drawing previews';
     $pin['template_id']=$choice['template_id'];$pin['palette_id']=$choice['palette_id'];
+    if(($choice['palette_group']??'auto')==='pink-violet')$pin['cover_palette_group']='pink-violet';
     $pin['template_name']=pc_cover_templates()[$choice['template_id']]['name'];
     $extras=pc_cover_monochrome($choice['template_id'])?[]:($choice['extras']??[]);
     $pin['cover_extras']=[
