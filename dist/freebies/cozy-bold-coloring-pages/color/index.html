@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head>
+<!-- Google Tag Manager -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-T52Z7N5G"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Color Online | Sophia Art House</title><meta name="description" content="Color our cozy illustrations online with a bright color palette, paintbrush, fill and eraser.">
+<meta name="robots" content="noindex,follow">
+<link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/freebies/cozy-bold-coloring-pages/color/editor.css?v=1">
+<script src="/freebies/cozy-bold-coloring-pages/color/color-engine.js?v=1" defer></script>
+<script src="/freebies/cozy-bold-coloring-pages/color/color-editor.js?v=1" defer></script>
+</head>
+<body class="color-studio">
+<a class="skip-link" href="#main">Skip to canvas</a>
+<header class="color-header">
+  <div class="color-header-inner">
+    <a class="color-back" href="/freebies/cozy-bold-coloring-pages/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7M5 12h14"/></svg><span>All coloring pages</span></a>
+    <a class="color-logo" href="/" aria-label="Sophia Art House home"><img src="/assets/sophia-logo.webp" alt="Sophia Art House" width="2172" height="724"></a>
+  </div>
+</header>
+<main id="main" class="color-main">
+  <div class="color-heading">
+    <div><p class="color-overline">Cozy Bold Coloring Pages</p><h1 id="color-title">Color your drawing</h1></div>
+    <button type="button" id="color-download" class="color-download" data-editor-control disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 18v3h14v-3"/></svg>Download PNG</button>
+  </div>
+  <div class="color-toolbar" role="group" aria-label="Drawing tools">
+    <div class="color-toolgroup">
+      <button type="button" class="color-tool" data-color-tool="brush" data-editor-control aria-pressed="true" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-1 12-12-3-3L5 16l-1 4ZM14 7l3 3"/></svg>Brush</button>
+      <button type="button" class="color-tool" data-color-tool="fill" data-editor-control aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 10 7-7 8 8-7 7L4 10Zm7-7-3-1M4 10h14m3 7s-2-2-2-3c0 1-2 3-2 4a2 2 0 0 0 4 0Z"/></svg>Fill</button>
+      <button type="button" class="color-tool" data-color-tool="eraser" data-editor-control aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 9-9a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-9 9H8l-4-4a2 2 0 0 1 0-3Zm4-4 8 8M11 20h10"/></svg>Eraser</button>
+    </div>
+    <div class="color-toolgroup color-history">
+      <button type="button" id="color-undo" class="color-tool" data-editor-control disabled title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12"/></svg>Undo</button>
+      <button type="button" id="color-redo" class="color-tool" data-editor-control disabled title="Redo (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 5 5-5 5m5-5H10a6 6 0 0 0 0 12"/></svg>Redo</button>
+      <button type="button" id="color-reset" class="color-tool" data-editor-control disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7a9 9 0 1 0 1 7M20 2v6h-6"/></svg>Clear</button>
+    </div>
+  </div>
+  <div class="color-workspace">
+    <section class="color-board" aria-label="Your coloring page">
+      <p id="color-loading" class="color-loading">Preparing your drawing…</p>
+      <canvas id="color-canvas" width="1254" height="1254" aria-label="Interactive coloring canvas" hidden>Use the original download from the gallery if your browser does not support canvas.</canvas>
+      <noscript><p>Enable JavaScript to color online, or <a href="/freebies/cozy-bold-coloring-pages/">download a coloring page</a>.</p></noscript>
+    </section>
+    <aside class="color-settings" aria-label="Paint settings">
+      <div class="color-panel">
+        <div class="color-panel-heading"><h2>Colors</h2><div id="color-current" class="color-current"><span aria-hidden="true"></span><span id="color-name">Cherry</span></div></div>
+        <div id="color-palette" class="color-palette" role="group" aria-label="48 preset colors"></div>
+        <label class="color-custom-label"><span>Custom color</span><input id="color-custom" type="color" value="#E9344E" data-editor-control disabled></label>
+      </div>
+      <div class="color-panel color-brush-panel">
+        <div id="color-size-group">
+          <label for="color-size" class="color-size-label"><span>Brush size</span><span class="color-size-preview"><span id="color-size-dot"></span><output id="color-size-value" for="color-size">24 px</output></span></label>
+          <input id="color-size" type="range" min="3" max="100" step="1" value="24" data-editor-control disabled>
+        </div>
+        <label class="color-inside-row" id="color-inside-row"><input id="color-inside" type="checkbox" checked data-editor-control disabled><span>Keep inside lines</span></label>
+      </div>
+      <p class="color-status" id="color-status" role="status" aria-live="polite">Loading drawing…</p>
+    </aside>
+  </div>
+</main>
+<footer class="color-footer"><a href="/freebies/cozy-bold-coloring-pages/">Back to Cozy Bold Coloring Pages</a></footer>
+<script type="application/json" id="cozy-drawings">[{"id": "cozy-gaming-desk", "path": "/assets/freebies/cozy-bold-coloring-pages/drawings/cozy-gaming-desk.webp", "title": "Cozy Gaming Desk Coloring Page", "alt": "Black and white cozy gaming desk with a computer, headphones, lamp, coffee mug and plant in thick easy-to-color outlines"}, {"id": "cozy-kitchen", "path": "/assets/freebies/cozy-bold-coloring-pages/drawings/cozy-kitchen.webp", "title": "Cozy Kitchen Coloring Page", "alt": "Cute cozy kitchen with a steaming kettle, mugs, mixing bowl, bread and sunny window in bold black outlines"}]</script>
+</body></html>
