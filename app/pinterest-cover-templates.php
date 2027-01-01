@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/pinterest-cover-extras.php';
+require_once __DIR__.'/coloring-online-brand.php';
 
 // SVG compositions use only local drawings and a curated, high-contrast palette.
 function pc_cover_templates(): array {
@@ -25,6 +26,7 @@ function pc_cover_palettes(): array {
         'night'=>['#9ED5CC','#4A9BA2','#F5DFAF','#123B46','#216879','#F2D18A','#102D42','#F9F5EC'],
         'lilac'=>['#E4C8EE','#BD9BE0','#FFF1CC','#432C65','#703579','#F7C8D6','#432C65','#FFFFFF'],
         'sage'=>['#D6E7CB','#9EC298','#FFF9E7','#264838','#315B43','#FAD9A3','#203C30','#FFFFFF'],
+        'bubblegum'=>['#FBC8DF','#EB6BAB','#FFF6F4','#74143D','#A81253','#FFC4DE','#591338','#FFFFFF'],
         'raspberry'=>['#F2B7CE','#DE819F','#FFF0E6','#51233F','#92244F','#FFD5DC','#491D38','#FFFFFF'],
         'lemon'=>['#F9E7A2','#E7C76B','#FFF9DF','#373C27','#576329','#F5E78B','#313D22','#FFFFFF'],
         'glacier'=>['#D5EAF5','#9EC4E1','#F6FAFD','#233D61','#315E8A','#D8E8FC','#203653','#FFFFFF'],
@@ -66,7 +68,7 @@ function pc_cover_palette_for(string $style,string $paletteId): array {
 /** $history contains arrays of ordered pin metadata, newest post first. */
 function pc_cover_choose(array $history,string $primary='auto'): array {
     $primary=pc_cover_primary($primary);
-    $templates=array_keys(pc_cover_templates());$palettes=array_keys(pc_cover_palettes());
+    $templates=array_keys(pc_cover_templates());$palettes=array_values(array_diff(array_keys(pc_cover_palettes()),['bubblegum']));
     $history=array_slice($history,0,3);
     $excludedFirst=[];$seenPairs=[];$previous=[];$penalty=array_fill_keys($templates,0);
     foreach($history as $age=>$pins){
@@ -232,6 +234,7 @@ function pc_cover_svg(array $choice,array $job,int $variant,array $art,?bool &$c
     if(!is_string($svg))throw new DomainException('Cover template could not be loaded.');
     $pin=$job['plan']['pins'][$variant];$count=count($job['drawings']);
     $subject=pc_cover_subject($pin['headline'],$job['plan']['title'],$count,pc_cover_monochrome($style));
+    if($variant===0&&$style==='ocean-pop'&&$paletteId==='bubblegum'&&pc_girly_travel($job))$subject='GIRLY TRAVEL';
     $vars=['{{COUNT}}'=>(string)$count,'{{SUBJECT}}'=>pc_cover_monochrome($style)?pc_cover_rounded_subject_svg($subject):pc_cover_subject_svg($subject,$template,$palette)];
     foreach($palette as $key=>$value)$vars['{{'.$key.'}}']=$value;
     foreach($art as $i=>$index){
@@ -297,10 +300,12 @@ function pc_cover(array $job,int $variant,array $choice,array $art): array {
     $im=pc_cover_rasterize(pc_cover_svg($choice,$job,$variant,$art,$colored),pc_cover_monochrome($choice['template_id']));
     try{
         if(pc_cover_monochrome($choice['template_id'])&&!imagefilter($im,IMG_FILTER_GRAYSCALE))throw new DomainException('Could not render the monochrome cover.');
-        $pin['image']=pc_save_jpeg($im,$job['id'],'cover-'.$variant);
+        $branded=pc_online_footer_image($im,true);
+        try{$pin['image']=pc_save_jpeg($branded,$job['id'],'cover-'.$variant);}finally{imagedestroy($branded);}
     }finally{imagedestroy($im);}
-    $pin['id']='cover-'.($variant+1);
+    $pin['id']='cover-'.($variant+1);$pin['online_footer']=PC_ONLINE_FOOTER_VERSION;
     $pin['alt']=$pin['headline'].' — preview of the printable drawings';
+    if($variant===0&&$choice['palette_id']==='bubblegum'&&pc_girly_travel($job))$pin['alt']=count($job['drawings']).' Free Girly Travel Coloring Pages — four printable drawing previews';
     $pin['template_id']=$choice['template_id'];$pin['palette_id']=$choice['palette_id'];
     $pin['template_name']=pc_cover_templates()[$choice['template_id']]['name'];
     $extras=pc_cover_monochrome($choice['template_id'])?[]:($choice['extras']??[]);

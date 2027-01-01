@@ -34,7 +34,7 @@ foreach(blog_content_images($body) as $d)pc_test($d['download'],'Every drawing h
 echo "Collection tests passed (no API requests).\n";
 
 pc_test(count(pc_cover_templates())===9,'Nine cover templates');
-pc_test(count(pc_cover_palettes())===20,'Twenty curated palettes');
+pc_test(count(pc_cover_palettes())===21,'Twenty curated palettes plus dedicated girly travel pink');
 $history=[];
 for($post=0;$post<50;$post++){
     $selected=pc_cover_choose($history);

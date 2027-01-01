@@ -4,6 +4,7 @@ require_once __DIR__.'/blog.php';
 require_once __DIR__.'/pinterest-ai.php';
 require_once __DIR__.'/drawing-library.php';
 require_once __DIR__.'/pinterest-cover-templates.php';
+require_once __DIR__.'/coloring-online-brand.php';
 
 function pc_json(mixed $value): string {return json_encode($value,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);}
 function pc_decode(?string $value): array {return $value===null?[]:json_decode($value,true,64,JSON_THROW_ON_ERROR);}
@@ -174,11 +175,52 @@ function pc_sheet(array $job,int $index): void {
         // Sample the actual cell to catch entirely blank/failed cells before advancing.
         $ink=0;for($y=$y0;$y<$y1;$y+=5)for($x=$x0;$x<$x1;$x+=5){$rgb=imagecolorat($sheet,$x,$y);if((($rgb>>16)&255)<170&&(($rgb>>8)&255)<170&&($rgb&255)<170)$ink++;}
         if($ink<8)throw new DomainException('A grid cell appears empty. Review and retry this sheet; the attempt may have been billed.');
-        $d['path']=pc_save_jpeg($canvas,$job['id'],'drawing-'.($index*$grid+$i));$d['category']=pc_drawing_category($s,$d);$d['style']='Coloring pages · '.$s['style'];$new[]=$d;
+        $branded=pc_online_footer_image($canvas);
+        try{$d['path']=pc_save_jpeg($branded,$job['id'],'drawing-'.($index*$grid+$i));}finally{imagedestroy($branded);}
+        $d['online_footer']=PC_ONLINE_FOOTER_VERSION;$d['category']=pc_drawing_category($s,$d);$d['style']='Coloring pages · '.$s['style'];$new[]=$d;
         imagedestroy($canvas);
     }
     imagedestroy($sheet);
     q('UPDATE pinterest_collections SET drawings_json=? WHERE id=?',[pc_json($new),$job['id']]);
+}
+
+function pc_girly_art(array $job): array {
+    return count($job['drawings'])>=14?[0,3,4,13]:[0,1,2,3];
+}
+function pc_brand_drawings(array &$job): bool {
+    $changed=false;
+    foreach($job['drawings'] as &$drawing){
+        if((int)($drawing['online_footer']??0)>=PC_ONLINE_FOOTER_VERSION)continue;
+        pc_online_footer_existing($drawing['path']);
+        $drawing['online_footer']=PC_ONLINE_FOOTER_VERSION;$changed=true;
+    }
+    unset($drawing);
+    if($changed)q('UPDATE pinterest_collections SET drawings_json=? WHERE id=?',[pc_json($job['drawings']),$job['id']]);
+    return $changed;
+}
+// Rebrand a completed draft or the explicitly selected published collection.
+// No new API images or new article are generated, and drawing URLs are retained.
+function pc_brand_saved_collection(array $job,bool $forcePink=false): array {
+    if(!$job['post_id']||count($job['drawings'])!==(int)$job['settings']['count'])throw new DomainException('Complete the collection before applying branding.');
+    $drawingsChanged=pc_brand_drawings($job);
+    $manifest=$job['manifest'];$pins=$manifest['pinterest_covers']??[];
+    if(count($pins)!==5)throw new DomainException('The collection must have five covers.');
+    if($drawingsChanged||empty($manifest['online_footer_pack']))pc_make_pack($job);
+    $manifest['online_footer_pack']=PC_ONLINE_FOOTER_VERSION;
+    foreach($pins as $i=>&$pin){
+        if($i===0&&($forcePink||(pc_girly_travel($job)&&in_array(pc_cover_primary($job['settings']['cover_primary']??'auto'),['auto','ocean-pop'],true)))&&(($pin['template_id']??'')!=='ocean-pop'||($pin['palette_id']??'')!=='bubblegum'||(int)($pin['online_footer']??0)<PC_ONLINE_FOOTER_VERSION)){
+            $replacement=pc_cover($job,0,['template_id'=>'ocean-pop','palette_id'=>'bubblegum','extras'=>[]],pc_girly_art($job));
+            $pin=array_replace($pin,$replacement,['title'=>$pin['title'],'description'=>$pin['description']]);
+        }elseif((int)($pin['online_footer']??0)<PC_ONLINE_FOOTER_VERSION){
+            pc_online_footer_existing($pin['image'],true);$pin['online_footer']=PC_ONLINE_FOOTER_VERSION;
+        }
+    }
+    unset($pin);
+    $manifest['pinterest_covers']=$pins;
+    // The main cover already uses the same deterministic image path.
+    q('UPDATE pinterest_collections SET manifest_json=? WHERE id=?',[pc_json($manifest),$job['id']]);
+    $job['manifest']=$manifest;
+    return $job;
 }
 
 function pc_pack_path(string $id): string {return '/var/lib/sophiaarthouse/pinterest-ai/collection-'.pc_id($id).'.zip';}
@@ -213,18 +255,23 @@ function pc_finish(array $job): void {
 function pc_finish_locked(array $job): void {
     if($job['post_id'])return;
     if(count($job['drawings'])!==$job['settings']['count'])throw new DomainException('Generate all drawings first.');
-    $choices=pc_cover_choose(pc_cover_history(),pc_cover_primary($job['settings']['cover_primary']??'auto'));
+    pc_brand_drawings($job);
+    $primary=pc_cover_primary($job['settings']['cover_primary']??'auto');
+    $girly=pc_girly_travel($job)&&in_array($primary,['auto','ocean-pop'],true);
+    $choices=pc_cover_choose(pc_cover_history(),$girly?'ocean-pop':$primary);
+    if($girly)$choices[0]['palette_id']='bubblegum';
     $art=pc_cover_art_choices($choices,count($job['drawings']));
+    if($girly)$art[0]=pc_girly_art($job);
     $extras=pc_cover_extra_choices($job['settings'],$choices);
     $pins=[];for($i=0;$i<5;$i++){
-        $choices[$i]['extras']=$extras[$i];
+        $choices[$i]['extras']=$girly&&$i===0?[]:$extras[$i];
         $pins[]=pc_cover($job,$i,$choices[$i],$art[$i]);
     }
     pc_make_pack($job);
     $plan=$job['plan'];$slug=blog_slug(mb_substr($plan['title'],0,150));$slug=rtrim(substr($slug,0,165),'-');
     if(str_starts_with($slug,'freebie-'))$slug=rtrim(substr('coloring-'.$slug,0,165),'-');
     if(q("SELECT 1 FROM blog_posts WHERE locale='en' AND slug=?",[$slug])->fetchColumn())$slug.='-'.substr($job['id'],0,8);
-    $manifest=['slug'=>$slug,'pack_id'=>$job['id'],'pack_count'=>count($job['drawings']),'pinterest_campaign'=>$slug,'pinterest_covers'=>$pins];
+    $manifest=['slug'=>$slug,'pack_id'=>$job['id'],'pack_count'=>count($job['drawings']),'pinterest_campaign'=>$slug,'pinterest_covers'=>$pins,'online_footer_pack'=>PC_ONLINE_FOOTER_VERSION];
     $db=db();$db->beginTransaction();
     try{
         $category=freebies_category_id();$body=pc_article_content($job);
@@ -260,6 +307,15 @@ function pc_save(array $job,array $input,bool $publish): void {
         if(!is_file(pc_local_path($pin['image'])))throw new DomainException('A promotional cover is missing.');
     }unset($pin);
     if($publish&&(!is_file(pc_pack_path($job['id']))||($input['reviewed']??'')!=='1'))throw new DomainException('Review all images and confirm the article is ready before publishing.');
+    if($publish){
+        $job=pc_brand_saved_collection($job);
+        $branded=$job['manifest'];
+        foreach($branded['pinterest_covers'] as $i=>&$pin){
+            $pin['title']=$manifest['pinterest_covers'][$i]['title'];
+            $pin['description']=$manifest['pinterest_covers'][$i]['description'];
+        }unset($pin);
+        $manifest=$branded;
+    }
     $db=db();$db->beginTransaction();
     try{
         $updated=q("UPDATE blog_posts SET title=?,excerpt=?,content=?,seo_title=?,seo_description=?,status=?,published_at=IF(?='published',UTC_TIMESTAMP(),published_at) WHERE id=? AND status='draft'",

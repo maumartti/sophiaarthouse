@@ -26,6 +26,8 @@ try {
                             if((string)$index!==(string)$expected)throw new DomainException('Collection changed. Reload its progress before continuing.');
                             pc_sheet($job,$index);
                         }else pc_finish($job);
+                    }elseif($action==='brand'){
+                        pc_brand_saved_collection($job);
                     }elseif($action==='save'||$action==='publish'){
                         $input=json_decode((string)($_POST['article']??''),true);
                         if(!is_array($input))throw new DomainException('Invalid article information.');
@@ -146,6 +148,8 @@ try {
     <label class="sa-field">Article content<textarea name="content" rows="16" required></textarea></label>
     <h3>Pinterest covers</h3><p class="pc-muted">Five different templates, with your chosen primary design and optional enhancements. Pin titles and descriptions are editable.</p>
     <div id="pc-covers" class="pc-covers"></div>
+    <div class="pc-actions"><button type="button" class="sa-button secondary" id="pc-brand">Apply online-coloring footer</button></div>
+    <p class="pc-muted">Adds the website and rainbow color-wheel footer to the saved collection and its covers without creating new AI images. Girly travel collections receive a pink primary cover with four original drawings. Save any article edits first.</p>
     <div id="pc-draft-actions">
       <label class="pc-confirm"><input type="checkbox" name="reviewed" value="1"> I reviewed the artwork, article, and rights to publish.</label>
       <div class="pc-actions"><button type="submit" class="sa-button secondary" id="pc-save">Save draft</button><button type="button" class="sa-button" id="pc-publish">Publish article</button></div>
@@ -154,7 +158,7 @@ try {
   <div class="pc-actions" id="pc-published" hidden><a class="sa-button" id="pc-public-link" target="_blank" rel="noopener noreferrer">View article</a><a class="sa-button secondary" href="/admin/covers.php">Manage Pinterest covers</a></div>
 </section>
 </div></div>
-<script src="/admin/pinterest-collections.js?v=5" defer></script>
+<script src="/admin/pinterest-collections.js?v=6" defer></script>
 <?php page_end();
 }catch(Throwable $ex){service_error($ex);}
 

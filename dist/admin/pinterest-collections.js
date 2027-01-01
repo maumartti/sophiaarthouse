@@ -55,7 +55,7 @@
     return data.collection;
   }
   function element(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
-  function image(path,alt){const img=element('img');img.src=path;img.alt=alt;img.loading='lazy';return img;}
+  function image(path,alt,version){const img=element('img');img.src=version?path+'?online-footer='+encodeURIComponent(version):path;img.alt=alt;img.loading='lazy';return img;}
   function appendHistory(){
     if(!job)return;
     let opt=Array.from(history.options).find(o=>o.value===job.id);
@@ -66,7 +66,7 @@
     const list=$('pc-drawings');list.replaceChildren();
     $('pc-drawings-card').hidden=!job.drawings.length;
     job.drawings.forEach(d=>{
-      const item=element('div',undefined,'pc-drawing'),a=element('a');a.href=d.path;a.target='_blank';a.rel='noopener';a.append(image(d.path,d.alt));
+      const item=element('div',undefined,'pc-drawing'),a=element('a');a.href=d.path;a.target='_blank';a.rel='noopener';a.append(image(d.path,d.alt,d.online_footer));
       item.append(a,element('strong',d.title),element('small',d.category+' / '+d.subcategory));list.append(item);
     });
   }
@@ -85,7 +85,7 @@
         const card=element('div',undefined,'pc-cover'),label=element('label','Pin title','sa-field'),input=element('input');
         input.name='pinTitle'+i;input.value=p.title;input.required=true;input.maxLength=100;label.append(input);
         const desc=element('label','Description','sa-field'),area=element('textarea');area.name='pinDescription'+i;area.value=p.description;area.required=true;area.maxLength=350;area.rows=4;desc.append(area);
-        card.append(image(p.image,p.alt));
+        card.append(image(p.image,p.alt,p.online_footer));
         if(p.template_name)card.append(element('small',(i===0?'Main cover · ':'')+p.template_name+(p.palette_id==='monochrome'?'':' · '+(p.palette_id||'')),'pc-cover-design'));
         if(p.cover_extras){
           const x=p.cover_extras,labels=[];
@@ -109,6 +109,7 @@
     running=active;generate.disabled=active||!canGenerate;history.disabled=active;
     resume.hidden=active||!job||!!job.post||!canGenerate;pause.hidden=!active;
     for(const field of form.querySelectorAll('input:not([type=hidden]),select,textarea'))field.disabled=active;
+    $('pc-brand').disabled=active;
     syncCategory();syncExtras();
   }
   async function run(){
@@ -155,6 +156,13 @@
     catch(error){status(error.message,true);}
     finally{busy(false);$('pc-save').disabled=false;$('pc-publish').disabled=false;}
   }
+  $('pc-brand').addEventListener('click',async()=>{
+    if(running||!job||!job.post)return;
+    busy(true);status('Adding the online-coloring footer and refreshing the covers…');
+    try{job=await request('brand',job.id);render();status('Online-coloring footers and covers updated.');}
+    catch(error){status(error.message,true);}
+    finally{busy(false);}
+  });
   article.addEventListener('submit',event=>{event.preventDefault();save(false);});
   $('pc-publish').addEventListener('click',()=>save(true));
 })();
