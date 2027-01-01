@@ -131,3 +131,18 @@ count();refreshHearts();renderFavorites();renderCart();
   if(journal)journal.after(a);else nav.append(a);
  }
 })();
+
+// Link the English cozy coloring gallery from existing storefront pages
+// without duplicating navigation already emitted by the template.
+;(() => {
+ if(lang!=="en")return;
+ const url="/freebies/cozy-bold-coloring-pages/";
+ for(const nav of document.querySelectorAll(".desktop-nav,.mobile-nav,.footer-grid > div:nth-child(2)")){
+  if(nav.querySelector('a[href="'+url+'"]'))continue;
+  const freebies=nav.querySelector('a[href="/freebies/"]');
+  if(!freebies)continue;
+  const a=document.createElement("a");a.href=url;a.textContent="Cozy Coloring";
+  if(location.pathname===url)a.setAttribute("aria-current","page");
+  freebies.after(a);
+ }
+})();
